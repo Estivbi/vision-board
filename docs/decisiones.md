@@ -59,7 +59,30 @@ Este documento recoge las decisiones técnicas relevantes del proyecto: el conte
 
 ---
 
-## ADR-006 · Elección de librería de canvas (pendiente antes del Hito 2)
+## ADR-006 · Dependencias iniciales del Hito 0
+
+- **Estado:** Aceptada con OK de Carol (Hito 0)
+- **Contexto:** La regla 4 exige justificar cada dependencia nueva (qué aporta, alternativa descartada y peso añadido al JS del editor) y contar con aprobación previa.
+- **Decisión:** Instalar el conjunto mínimo para compilar el esqueleto Astro + React + Tailwind y ejecutar verificación automática en local y CI:
+
+| Paquete | Tipo | Qué aporta | Alternativa descartada | Peso en JS del editor |
+|---|---|---|---|---|
+| `astro` | prod | SSG para páginas SEO y arquitectura de islas | Next.js / Vite SPA | 0 KB (solo build/estático) |
+| `@astrojs/react`, `react`, `react-dom` | prod | Isla interactiva del editor en `/crear` | Preact / Svelte (menor ecosistema para canvas y dnd accesible) | ~67,1 KB gzip medidos en `dist/_astro/` (solo en `/crear`; 0 KB en el resto de páginas) |
+| `tailwindcss`, `@tailwindcss/vite` | prod | Utilidades CSS alineadas con los tokens de `DESIGN.md` | CSS Modules / CSS-in-JS | 0 KB JS (~5,5 KB CSS sin comprimir en el esqueleto base) |
+| `typescript`, `@astrojs/check`, `@types/react`, `@types/react-dom` | dev | Tipado estricto en `.ts`, `.tsx` y `.astro` | JSDoc | 0 KB (dev) |
+| `vitest` | dev | Runner rápido de tests unitarios para TDD en lógica pura | Jest (más fricción con ESM/TS) | 0 KB (dev) |
+| `eslint`, `typescript-eslint`, `eslint-plugin-astro` | dev | Análisis estático para TS y plantillas `.astro` | Biome (soporte parcial para `.astro`) | 0 KB (dev) |
+| `prettier`, `prettier-plugin-astro` | dev | Formato automático consistente en código y `.astro` | Formateo manual / Biome | 0 KB (dev) |
+
+- **Consecuencias:**
+  - Las páginas de contenido salen con 0 KB de JavaScript (verificado automáticamente en CI con `scripts/verificar-salida.mjs`).
+  - Playwright, la librería de canvas, `idb` y `dnd-kit` no se instalan todavía; cada una requerirá OK propio cuando toque su hito.
+  - `engines.node` queda fijado en `>=22.13.0` (compatible con Node `22.14.0` local y los requisitos de Astro y ESLint 10; `undici` transitivo emite aviso `>=22.19.0`, a tener en cuenta al actualizar Node local).
+
+---
+
+## ADR-007 · Elección de librería de canvas (pendiente antes del Hito 2)
 
 - **Estado:** Pendiente
 - **Candidata:** `konva` (`react-konva`)
