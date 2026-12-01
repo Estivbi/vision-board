@@ -1,0 +1,22 @@
+---
+// Página estática sin JS del editor: valida que las rutas de contenido salen con 0 KB de React.
+import BaseLayout from '../layouts/BaseLayout.astro';
+---
+
+<BaseLayout
+  title="Vision board · Ordena tus metas de forma visual"
+  description="Crea tu tablero de visión en minutos, sin registro y con tus fotos siempre en tu dispositivo."
+>
+  <main class="mx-auto max-w-2xl px-6 py-16">
+    <h1 class="text-3xl font-semibold">Vision board</h1>
+    <p class="mt-4">
+      Visualiza tus metas y crea un fondo de pantalla para tu móvil. Sin registro y sin subir tus
+      fotos a ningún servidor.
+    </p>
+    <p class="mt-6">
+      <a href="/crear" class="inline-block underline">
+        Crea tu tablero
+      </a>
+    </p>
+  </main>
+</BaseLayout>

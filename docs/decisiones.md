@@ -1,0 +1,94 @@
+# Registro de decisiones (ADR)
+
+Este documento recoge las decisiones técnicas relevantes del proyecto: el contexto, lo que se elige, las alternativas descartadas y las consecuencias.
+
+---
+
+## ADR-001 · Astro SSG + isla React solo en `/crear`
+
+- **Estado:** Aceptada (Hito 0)
+- **Contexto:** El producto combina páginas de captación/SEO (inicio, páginas temáticas, artículos) que deben cargar por debajo de 2,5 s LCP en móvil, con un editor visual interactivo en `/crear`.
+- **Decisión:** Usar Astro en modo estático (`output: 'static'`) para todas las páginas y montar el editor como una isla React con `client:only="react"` exclusivamente en `/crear`.
+- **Alternativas descartadas:**
+  - *Next.js*: añade runtime JS y complejidad de servidor/hidratación que no aporta valor sin backend ni cuentas.
+  - *SPA en Vite*: obliga a descargar React antes de pintar el contenido SEO y empeora LCP y rastreo inicial.
+- **Consecuencias:**
+  - Las páginas de contenido salen con 0 KB de JavaScript de React.
+  - El editor evita errores de SSR al depender de APIs solo de navegador (`canvas`, `IndexedDB`, `Web Share`).
+  - Hay que vigilar que ningún componente de `src/pages/` importe accidentalmente módulos de `src/editor/`.
+
+---
+
+## ADR-002 · Lógica pura separada del canvas y del DOM
+
+- **Estado:** Aceptada (Hito 0)
+- **Contexto:** La composición automática, los tamaños de exportación, la zona segura del reloj y la colocación de la marca de agua contienen reglas de negocio que deben probarse de forma determinista con TDD.
+- **Decisión:** Mantener `src/editor/composicion/` y las reglas de `src/editor/exportacion/` como funciones puras de TypeScript sin dependencias de DOM ni de la librería de canvas, probadas con Vitest.
+- **Alternativas descartadas:** Acoplar cálculos de layout y zona segura dentro de componentes React o nodos del canvas (dificulta el TDD y ata la lógica a la librería gráfica).
+- **Consecuencias:** Tests rápidos (< 1 s) y posibilidad de cambiar de motor de canvas sin reescribir la lógica de dominio.
+
+---
+
+## ADR-003 · Procesamiento y almacenamiento 100 % local
+
+- **Estado:** Aceptada (Hito 0)
+- **Contexto:** Regla innegociable de privacidad: las fotos del usuario nunca salen de su dispositivo y no existen cuentas ni base de datos en la fase 1.
+- **Decisión:** Procesar imágenes en el navegador (redimensionado + eliminación de EXIF al importar y exportar) y persistir estado en `IndexedDB` (imágenes) + `localStorage` (esquema versionado del tablero).
+- **Alternativas descartadas:** Subida temporal a almacenamiento en la nube o cuentas de usuario.
+- **Consecuencias:** Cero coste de servidor para medios, privacidad verificable por red y necesidad de gestionar migraciones de esquema local y botón visible de borrado total.
+
+---
+
+## ADR-004 · Planificador de 12 meses en DOM, no en canvas
+
+- **Estado:** Aceptada (Hito 0)
+- **Contexto:** El planificador (Hito 4b) requiere 12 meses con tarjetas reordenables, navegación fluida en móvil y accesibilidad completa por teclado y lector de pantalla.
+- **Decisión:** Construir el planificador con elementos HTML semánticos en el DOM y una librería de arrastrar y soltar accesible (candidata: `dnd-kit`), compartiendo únicamente el modelo de datos con el canvas.
+- **Alternativas descartadas:** Dibujar el planificador dentro del canvas del editor (reimplementar foco, lectores de pantalla y scroll móvil sería frágil y costoso).
+- **Consecuencias:** Accesibilidad nativa y mejor UX táctil; la exportación a fondo de mes/año reutilizará el motor de exportación a partir de los datos del planificador.
+
+---
+
+## ADR-005 · Tailwind CSS v4 vía `@tailwindcss/vite` y TypeScript estricto
+
+- **Estado:** Aceptada (Hito 0)
+- **Contexto:** `DESIGN.md` (Hito 0b) definirá los tokens visuales del proyecto y queremos iterar rápido manteniendo CSS mínimo y tipado estricto.
+- **Decisión:** Integrar Tailwind v4 directamente mediante `@tailwindcss/vite` y extender `astro/tsconfigs/strict` añadiendo `noUncheckedIndexedAccess` y `exactOptionalPropertyTypes`.
+- **Alternativas descartadas:** CSS Modules (más boilerplate para tokens) o CSS-in-JS (coste en runtime).
+- **Consecuencias:** Cero JS adicional para estilos y detección temprana de accesos indefinidos en arrays/objetos de la lógica pura.
+
+---
+
+## ADR-006 · Dependencias iniciales del Hito 0
+
+- **Estado:** Aceptada con OK de Carol (Hito 0)
+- **Contexto:** La regla 4 exige justificar cada dependencia nueva (qué aporta, alternativa descartada y peso añadido al JS del editor) y contar con aprobación previa.
+- **Decisión:** Instalar el conjunto mínimo para compilar el esqueleto Astro + React + Tailwind y ejecutar verificación automática en local y CI:
+
+| Paquete | Tipo | Qué aporta | Alternativa descartada | Peso en JS del editor |
+|---|---|---|---|---|
+| `astro` | prod | SSG para páginas SEO y arquitectura de islas | Next.js / Vite SPA | 0 KB (solo build/estático) |
+| `@astrojs/react`, `react`, `react-dom` | prod | Isla interactiva del editor en `/crear` | Preact / Svelte (menor ecosistema para canvas y dnd accesible) | ~67,1 KB gzip medidos en `dist/_astro/` (solo en `/crear`; 0 KB en el resto de páginas) |
+| `tailwindcss`, `@tailwindcss/vite` | prod | Utilidades CSS alineadas con los tokens de `DESIGN.md` | CSS Modules / CSS-in-JS | 0 KB JS (~5,5 KB CSS sin comprimir en el esqueleto base) |
+| `typescript`, `@astrojs/check`, `@types/react`, `@types/react-dom` | dev | Tipado estricto en `.ts`, `.tsx` y `.astro` | JSDoc | 0 KB (dev) |
+| `vitest` | dev | Runner rápido de tests unitarios para TDD en lógica pura | Jest (más fricción con ESM/TS) | 0 KB (dev) |
+| `eslint`, `typescript-eslint`, `eslint-plugin-astro` | dev | Análisis estático para TS y plantillas `.astro` | Biome (soporte parcial para `.astro`) | 0 KB (dev) |
+| `prettier`, `prettier-plugin-astro` | dev | Formato automático consistente en código y `.astro` | Formateo manual / Biome | 0 KB (dev) |
+
+- **Consecuencias:**
+  - Las páginas de contenido salen con 0 KB de JavaScript (verificado automáticamente en CI con `scripts/verificar-salida.mjs`).
+  - Playwright, la librería de canvas, `idb` y `dnd-kit` no se instalan todavía; cada una requerirá OK propio cuando toque su hito.
+  - `engines.node` queda fijado en `>=22.13.0` (compatible con Node `22.14.0` local y los requisitos de Astro y ESLint 10; `undici` transitivo emite aviso `>=22.19.0`, a tener en cuenta al actualizar Node local).
+
+---
+
+## ADR-007 · Elección de librería de canvas (pendiente antes del Hito 2)
+
+- **Estado:** Pendiente
+- **Candidata:** `konva` (`react-konva`)
+- **Criterios a medir antes de decidir:**
+  1. Peso en KB (gzip) añadido al bundle de `/crear`.
+  2. Soporte de gestos táctiles (pellizcar, rotar, arrastrar) en iOS Safari y Chrome Android.
+  3. Calidad y límites reales de exportación a alta resolución en móvil (canvas max size).
+  4. Facilidad para exponer controles equivalentes por teclado y foco accesible.
+- **Alternativas a comparar:** Fabric.js, Canvas 2D propio.
