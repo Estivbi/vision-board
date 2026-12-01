@@ -1,0 +1,19 @@
+# Node / Astro
+node_modules
+dist
+.astro
+.vercel
+
+# Entorno
+.env
+.env.*
+!.env.example
+.DS_Store
+
+# Tests
+playwright-report
+test-results
+coverage
+
+# Imágenes de usuario o de prueba reales: solo las sintéticas viven en fixtures/
+*.heic
