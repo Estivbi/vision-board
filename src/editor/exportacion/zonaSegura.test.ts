@@ -1,0 +1,77 @@
+import { describe, expect, it } from 'vitest';
+import { FORMATOS_EXPORTACION, obtenerFormatoPorId } from './formatos';
+import { calcularMarcaAgua, calcularZonaSegura } from './zonaSegura';
+
+describe('zona segura de exportación', () => {
+  it('reserva el 27 % superior para el reloj y el 9 % inferior en pantalla de bloqueo por defecto', () => {
+    const iphone = obtenerFormatoPorId('movil-iphone')!;
+    const resultado = calcularZonaSegura(iphone);
+
+    expect(resultado.zonaReloj).not.toBeNull();
+    expect(resultado.zonaReloj?.y).toBe(0);
+    expect(resultado.zonaReloj?.alto).toBe(Math.round(iphone.alto * 0.27));
+    expect(resultado.zonaInferior.alto).toBe(Math.round(iphone.alto * 0.09));
+
+    // El área útil empieza justo tras la zona del reloj y termina antes de la zona inferior.
+    expect(resultado.areaUtil.y).toBe(resultado.zonaReloj!.alto);
+    expect(resultado.areaUtil.y + resultado.areaUtil.alto).toBeLessThanOrEqual(
+      resultado.zonaInferior.y,
+    );
+    expect(resultado.areaUtil.x).toBe(Math.round(iphone.ancho * 0.06));
+  });
+
+  it('permite desactivar la zona del reloj en móvil y recupera ese espacio para el área útil', () => {
+    const iphone = obtenerFormatoPorId('movil-iphone')!;
+    const conReloj = calcularZonaSegura(iphone, { mantenerZonaReloj: true });
+    const sinReloj = calcularZonaSegura(iphone, { mantenerZonaReloj: false });
+
+    expect(sinReloj.zonaReloj).toBeNull();
+    expect(sinReloj.areaUtil.y).toBeLessThan(conReloj.areaUtil.y);
+    expect(sinReloj.areaUtil.alto).toBeGreaterThan(conReloj.areaUtil.alto);
+  });
+
+  it('no activa la zona del reloj por defecto en formatos no pensados para pantalla de bloqueo', () => {
+    const escritorio = obtenerFormatoPorId('escritorio')!;
+    const resultado = calcularZonaSegura(escritorio);
+
+    expect(resultado.zonaReloj).toBeNull();
+    expect(resultado.areaUtil.x).toBeGreaterThan(0);
+    expect(resultado.areaUtil.y).toBeGreaterThan(0);
+  });
+
+  it('mantiene el área útil dentro de los límites del lienzo para los 8 formatos', () => {
+    for (const formato of FORMATOS_EXPORTACION) {
+      const { areaUtil, zonaInferior } = calcularZonaSegura(formato);
+      expect(areaUtil.x).toBeGreaterThanOrEqual(0);
+      expect(areaUtil.y).toBeGreaterThanOrEqual(0);
+      expect(areaUtil.ancho).toBeGreaterThan(0);
+      expect(areaUtil.alto).toBeGreaterThan(0);
+      expect(areaUtil.x + areaUtil.ancho).toBeLessThanOrEqual(formato.ancho);
+      expect(areaUtil.y + areaUtil.alto).toBeLessThanOrEqual(zonaInferior.y);
+      expect(zonaInferior.y + zonaInferior.alto).toBeLessThanOrEqual(formato.alto);
+    }
+  });
+});
+
+describe('marca de agua discreta', () => {
+  it('se coloca centrada dentro de la zona inferior segura con opacidad 0.6 y ruta corta', () => {
+    const iphone = obtenerFormatoPorId('movil-iphone')!;
+    const { areaUtil, zonaInferior } = calcularZonaSegura(iphone);
+    const marca = calcularMarcaAgua(iphone, { dominio: 'visionboard.app', rutaCorta: '/m' });
+
+    expect(marca.texto).toBe('visionboard.app/m');
+    expect(marca.opacidad).toBe(0.6);
+    expect(marca.alineacion).toBe('center');
+    expect(marca.x).toBe(Math.round(iphone.ancho / 2));
+    expect(marca.y).toBeGreaterThanOrEqual(areaUtil.y + areaUtil.alto);
+    expect(marca.y).toBeGreaterThanOrEqual(zonaInferior.y);
+    expect(marca.y).toBeLessThan(iphone.alto);
+    expect(marca.tamanoFuente).toBeGreaterThanOrEqual(16);
+  });
+
+  it('normaliza la ruta corta si no empieza por barra', () => {
+    const android = obtenerFormatoPorId('movil-android')!;
+    const marca = calcularMarcaAgua(android, { dominio: 'visionboard.app/', rutaCorta: 'm' });
+    expect(marca.texto).toBe('visionboard.app/m');
+  });
+});

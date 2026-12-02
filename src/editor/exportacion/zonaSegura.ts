@@ -1,0 +1,92 @@
+import type {
+  EspecificacionMarcaAgua,
+  FormatoExportacion,
+  OpcionesZonaSegura,
+  ResultadoZonaSegura,
+} from '../composicion/tipos';
+
+/**
+ * Proporciones de zona segura fijadas en DESIGN.md.
+ * Se expresan como fracciones del lienzo para escalar de forma coherente
+ * desde pantallas móviles hasta póster A3 sin constantes mágicas por tamaño.
+ */
+const FRACCION_ZONA_RELOJ = 0.27;
+const FRACCION_MARGEN_LATERAL = 0.06;
+const FRACCION_MARGEN_SUPERIOR_SIN_RELOJ = 0.06;
+const FRACCION_ZONA_INFERIOR = 0.09;
+const OPACIDAD_MARCA_AGUA = 0.6;
+
+/**
+ * Calcula las áreas seguras del lienzo garantizando que el área útil nunca
+ * invada la zona del reloj (cuando está activa) ni la banda inferior reservada
+ * para controles del sistema y marca de agua.
+ */
+export function calcularZonaSegura(
+  formato: FormatoExportacion,
+  opciones: OpcionesZonaSegura = {},
+): ResultadoZonaSegura {
+  const mantenerReloj = opciones.mantenerZonaReloj ?? formato.esPantallaBloqueo;
+  const margenLateral = Math.round(formato.ancho * FRACCION_MARGEN_LATERAL);
+  const altoInferior = Math.round(formato.alto * FRACCION_ZONA_INFERIOR);
+  const yInferior = formato.alto - altoInferior;
+
+  const altoReloj = mantenerReloj ? Math.round(formato.alto * FRACCION_ZONA_RELOJ) : 0;
+  const yInicioUtil = mantenerReloj
+    ? altoReloj
+    : Math.round(formato.alto * FRACCION_MARGEN_SUPERIOR_SIN_RELOJ);
+
+  const zonaReloj = mantenerReloj ? { x: 0, y: 0, ancho: formato.ancho, alto: altoReloj } : null;
+
+  const zonaInferior = {
+    x: 0,
+    y: yInferior,
+    ancho: formato.ancho,
+    alto: altoInferior,
+  };
+
+  const areaUtil = {
+    x: margenLateral,
+    y: yInicioUtil,
+    ancho: Math.max(1, formato.ancho - margenLateral * 2),
+    alto: Math.max(1, yInferior - yInicioUtil),
+  };
+
+  return { areaUtil, zonaReloj, zonaInferior };
+}
+
+export interface OpcionesMarcaAgua {
+  readonly dominio: string;
+  readonly rutaCorta?: string;
+}
+
+/**
+ * Calcula la colocación exacta de la marca de agua discreta (reglas de producto:
+ * firma centrada en la zona inferior segura, opacidad 60 %, con ruta corta).
+ * Se aplica siempre en exportación, nunca como pieza editable en el lienzo.
+ */
+export function calcularMarcaAgua(
+  formato: FormatoExportacion,
+  opciones: OpcionesMarcaAgua,
+): EspecificacionMarcaAgua {
+  const { zonaInferior } = calcularZonaSegura(formato);
+  const dominioLimpio = opciones.dominio.trim().replace(/\/+$/, '');
+  const ruta = (opciones.rutaCorta ?? '/m').trim().replace(/^\/+/, '');
+  const texto = ruta.length > 0 ? `${dominioLimpio}/${ruta}` : dominioLimpio;
+
+  // Tamaño proporcional al lado corto con mínimo legible en pantallas estándar.
+  const ladoCorto = Math.min(formato.ancho, formato.alto);
+  const tamanoFuente = Math.max(16, Math.round(ladoCorto * 0.024));
+
+  // Centrada verticalmente dentro de la mitad superior de la zona inferior
+  // para dejar aire respecto a la barra Home en móvil.
+  const y = zonaInferior.y + Math.round(zonaInferior.alto * 0.45);
+
+  return {
+    texto,
+    x: Math.round(formato.ancho / 2),
+    y,
+    tamanoFuente,
+    opacidad: OPACIDAD_MARCA_AGUA,
+    alineacion: 'center',
+  };
+}
