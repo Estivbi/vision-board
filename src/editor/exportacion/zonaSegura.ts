@@ -57,6 +57,8 @@ export function calcularZonaSegura(
 export interface OpcionesMarcaAgua {
   readonly dominio: string;
   readonly rutaCorta?: string;
+  /** Permite elegir tinta clara sobre fondos oscuros u oscura sobre fondos claros. */
+  readonly esFondoOscuro?: boolean;
 }
 
 /**
@@ -68,16 +70,25 @@ export function calcularMarcaAgua(
   formato: FormatoExportacion,
   opciones: OpcionesMarcaAgua,
 ): EspecificacionMarcaAgua {
+  const dominioLimpio = opciones.dominio
+    .trim()
+    .replace(/^https?:\/\//i, '')
+    .replace(/\/+$/, '');
+
+  if (dominioLimpio.length === 0) {
+    throw new Error('El dominio de la marca de agua no puede estar vacío.');
+  }
+
   const { zonaInferior } = calcularZonaSegura(formato);
-  const dominioLimpio = opciones.dominio.trim().replace(/\/+$/, '');
   const ruta = (opciones.rutaCorta ?? '/m').trim().replace(/^\/+/, '');
   const texto = ruta.length > 0 ? `${dominioLimpio}/${ruta}` : dominioLimpio;
 
-  // Tamaño proporcional al lado corto con mínimo legible en pantallas estándar.
+  // Tamaño proporcional al lado corto, acotado para caber dentro de la banda inferior.
   const ladoCorto = Math.min(formato.ancho, formato.alto);
-  const tamanoFuente = Math.max(16, Math.round(ladoCorto * 0.024));
+  const maximoPorAlto = Math.max(12, Math.floor(zonaInferior.alto * 0.4));
+  const tamanoFuente = Math.min(maximoPorAlto, Math.max(16, Math.round(ladoCorto * 0.024)));
 
-  // Centrada verticalmente dentro de la mitad superior de la zona inferior
+  // Centrada verticalmente (lineaBase: 'middle') en la mitad superior de la banda inferior
   // para dejar aire respecto a la barra Home en móvil.
   const y = zonaInferior.y + Math.round(zonaInferior.alto * 0.45);
 
@@ -88,5 +99,7 @@ export function calcularMarcaAgua(
     tamanoFuente,
     opacidad: OPACIDAD_MARCA_AGUA,
     alineacion: 'center',
+    lineaBase: 'middle',
+    tono: opciones.esFondoOscuro ? 'claro' : 'oscuro',
   };
 }

@@ -3,9 +3,9 @@ import type { AreaVida, Paleta, Plantilla } from './tipos';
 /**
  * Catálogo inicial de paletas, plantillas y frases sugeridas por área.
  *
- * Las 3 primeras plantillas corresponden exactamente a los tokens validados
- * en DESIGN.md (Hito 0b). El resto completa el set inicial de 8 paletas y
- * 8 plantillas previsto en docs/spec.md manteniendo coherencia editorial.
+ * Regla 9 (calidad visual): solo las 3 plantillas/paletas validadas en DESIGN.md
+ * tienen `estado: 'aprobada'`. Las 5 restantes quedan marcadas como `borrador`
+ * hasta que Carol apruebe sus maquetas visuales antes de exponerlas en la UI.
  */
 
 export interface DefinicionAreaVida {
@@ -31,7 +31,7 @@ export const AREAS_VIDA: readonly DefinicionAreaVida[] = [
 export const FRASES_POR_AREA: Readonly<Record<AreaVida, readonly string[]>> = {
   salud: [
     'Mover el cuerpo tres mañanas por semana',
-    'Dormir ocho horas sin pantallas antes',
+    'Dejar las pantallas media hora antes de dormir',
     'Cocinar en casa con calma entre semana',
   ],
   dinero: [
@@ -75,6 +75,7 @@ export const PALETAS_INICIALES: readonly Paleta[] = [
   {
     id: 'papel-calido',
     nombre: 'Papel cálido',
+    estado: 'aprobada',
     fondo: '#F5F0E8',
     superficie: '#FFFDF9',
     borde: '#DDD4C6',
@@ -86,17 +87,19 @@ export const PALETAS_INICIALES: readonly Paleta[] = [
   {
     id: 'lino-salvia',
     nombre: 'Lino y salvia',
+    estado: 'aprobada',
     fondo: '#EAE3D7',
     superficie: '#FFFDF9',
     borde: '#D8CFC0',
     tinta: '#26211C',
-    tintaSuave: '#6F655B',
+    tintaSuave: '#635A50',
     acento: '#5E715C',
     esOscura: false,
   },
   {
     id: 'nocturno-obsidiana',
     nombre: 'Nocturno obsidiana',
+    estado: 'aprobada',
     fondo: '#131211',
     superficie: '#1E1C1A',
     borde: '#2F2B27',
@@ -108,28 +111,31 @@ export const PALETAS_INICIALES: readonly Paleta[] = [
   {
     id: 'bruma-costera',
     nombre: 'Bruma costera',
+    estado: 'borrador',
     fondo: '#EEF1F2',
     superficie: '#FFFFFF',
     borde: '#D4DCE0',
     tinta: '#1C2429',
-    tintaSuave: '#5A6770',
+    tintaSuave: '#536069',
     acento: '#3B6E8C',
     esOscura: false,
   },
   {
     id: 'arcilla-tostada',
     nombre: 'Arcilla tostada',
+    estado: 'borrador',
     fondo: '#F2E8DF',
     superficie: '#FBF7F2',
     borde: '#DFCFC0',
     tinta: '#2B1F19',
-    tintaSuave: '#735D52',
+    tintaSuave: '#6A554A',
     acento: '#9E472D',
     esOscura: false,
   },
   {
     id: 'bosque-profundo',
     nombre: 'Bosque profundo',
+    estado: 'borrador',
     fondo: '#141B17',
     superficie: '#1E2822',
     borde: '#314037',
@@ -141,6 +147,7 @@ export const PALETAS_INICIALES: readonly Paleta[] = [
   {
     id: 'tinta-marfil',
     nombre: 'Tinta y marfil',
+    estado: 'borrador',
     fondo: '#F7F6F2',
     superficie: '#FFFFFF',
     borde: '#DEDCD5',
@@ -152,6 +159,7 @@ export const PALETAS_INICIALES: readonly Paleta[] = [
   {
     id: 'ciruela-noche',
     nombre: 'Ciruela noche',
+    estado: 'borrador',
     fondo: '#1A1419',
     superficie: '#261D24',
     borde: '#3D2F3A',
@@ -167,6 +175,7 @@ export const PLANTILLAS_INICIALES: readonly Plantilla[] = [
     id: 'editorial-papel',
     nombre: 'Editorial Papel',
     descripcion: 'Revista independiente cálida con rejilla asimétrica y pies numerados.',
+    estado: 'aprobada',
     paletaId: 'papel-calido',
     modo: 'editorial',
     marco: 'editorial',
@@ -180,6 +189,7 @@ export const PLANTILLAS_INICIALES: readonly Plantilla[] = [
     id: 'polaroid-diario',
     nombre: 'Polaroid & Diario',
     descripcion: 'Collage táctil sobre lino con marcos fotográficos y rotaciones medidas.',
+    estado: 'aprobada',
     paletaId: 'lino-salvia',
     modo: 'polaroid',
     marco: 'polaroid',
@@ -193,6 +203,7 @@ export const PLANTILLAS_INICIALES: readonly Plantilla[] = [
     id: 'nocturno-oled',
     nombre: 'Nocturno OLED',
     descripcion: 'Fondo obsidiana pensado para que el reloj blanco destaque sin ruido.',
+    estado: 'aprobada',
     paletaId: 'nocturno-obsidiana',
     modo: 'rejilla',
     marco: 'redondeado',
@@ -206,6 +217,7 @@ export const PLANTILLAS_INICIALES: readonly Plantilla[] = [
     id: 'costa-serena',
     nombre: 'Costa Serena',
     descripcion: 'Rejilla luminosa y aireada en tonos piedra y azul grisáceo.',
+    estado: 'borrador',
     paletaId: 'bruma-costera',
     modo: 'rejilla',
     marco: 'redondeado',
@@ -219,6 +231,7 @@ export const PLANTILLAS_INICIALES: readonly Plantilla[] = [
     id: 'cuaderno-arcilla',
     nombre: 'Cuaderno Arcilla',
     descripcion: 'Composición editorial cálida con acento terracota para metas del año.',
+    estado: 'borrador',
     paletaId: 'arcilla-tostada',
     modo: 'editorial',
     marco: 'editorial',
@@ -232,6 +245,7 @@ export const PLANTILLAS_INICIALES: readonly Plantilla[] = [
     id: 'bosque-calma',
     nombre: 'Bosque Calma',
     descripcion: 'Modo oscuro verde musgo con estética serena y natural.',
+    estado: 'borrador',
     paletaId: 'bosque-profundo',
     modo: 'rejilla',
     marco: 'redondeado',
@@ -245,6 +259,7 @@ export const PLANTILLAS_INICIALES: readonly Plantilla[] = [
     id: 'monocromo-galeria',
     nombre: 'Galería Monocromo',
     descripcion: 'Alto contraste en marfil y tinta negra estilo catálogo de exposición.',
+    estado: 'borrador',
     paletaId: 'tinta-marfil',
     modo: 'editorial',
     marco: 'ninguno',
@@ -258,6 +273,7 @@ export const PLANTILLAS_INICIALES: readonly Plantilla[] = [
     id: 'diario-nocturno',
     nombre: 'Diario Nocturno',
     descripcion: 'Marcos fotográficos suaves sobre fondo ciruela oscuro.',
+    estado: 'borrador',
     paletaId: 'ciruela-noche',
     modo: 'polaroid',
     marco: 'polaroid',
@@ -268,6 +284,11 @@ export const PLANTILLAS_INICIALES: readonly Plantilla[] = [
     plan: 'pro',
   },
 ] as const;
+
+/** Plantillas listas para mostrar en la UI (validadas visualmente en DESIGN.md). */
+export const PLANTILLAS_APROBADAS: readonly Plantilla[] = PLANTILLAS_INICIALES.filter(
+  (p) => p.estado === 'aprobada',
+);
 
 const PALETAS_POR_ID = new Map<string, Paleta>(PALETAS_INICIALES.map((p) => [p.id, p]));
 const PLANTILLAS_POR_ID = new Map<string, Plantilla>(PLANTILLAS_INICIALES.map((p) => [p.id, p]));

@@ -12,7 +12,6 @@ describe('zona segura de exportación', () => {
     expect(resultado.zonaReloj?.alto).toBe(Math.round(iphone.alto * 0.27));
     expect(resultado.zonaInferior.alto).toBe(Math.round(iphone.alto * 0.09));
 
-    // El área útil empieza justo tras la zona del reloj y termina antes de la zona inferior.
     expect(resultado.areaUtil.y).toBe(resultado.zonaReloj!.alto);
     expect(resultado.areaUtil.y + resultado.areaUtil.alto).toBeLessThanOrEqual(
       resultado.zonaInferior.y,
@@ -62,16 +61,28 @@ describe('marca de agua discreta', () => {
     expect(marca.texto).toBe('visionboard.app/m');
     expect(marca.opacidad).toBe(0.6);
     expect(marca.alineacion).toBe('center');
+    expect(marca.lineaBase).toBe('middle');
+    expect(marca.tono).toBe('oscuro');
     expect(marca.x).toBe(Math.round(iphone.ancho / 2));
-    expect(marca.y).toBeGreaterThanOrEqual(areaUtil.y + areaUtil.alto);
-    expect(marca.y).toBeGreaterThanOrEqual(zonaInferior.y);
-    expect(marca.y).toBeLessThan(iphone.alto);
-    expect(marca.tamanoFuente).toBeGreaterThanOrEqual(16);
+    expect(marca.y - marca.tamanoFuente / 2).toBeGreaterThanOrEqual(areaUtil.y + areaUtil.alto);
+    expect(marca.y - marca.tamanoFuente / 2).toBeGreaterThanOrEqual(zonaInferior.y);
+    expect(marca.y + marca.tamanoFuente / 2).toBeLessThanOrEqual(iphone.alto);
   });
 
-  it('normaliza la ruta corta si no empieza por barra', () => {
+  it('adapta el tono sobre fondos oscuros y normaliza protocolo y barras del dominio', () => {
     const android = obtenerFormatoPorId('movil-android')!;
-    const marca = calcularMarcaAgua(android, { dominio: 'visionboard.app/', rutaCorta: 'm' });
+    const marca = calcularMarcaAgua(android, {
+      dominio: 'https://visionboard.app/',
+      rutaCorta: 'm',
+      esFondoOscuro: true,
+    });
+
     expect(marca.texto).toBe('visionboard.app/m');
+    expect(marca.tono).toBe('claro');
+  });
+
+  it('rechaza un dominio vacío para no emitir una ruta huérfana', () => {
+    const android = obtenerFormatoPorId('movil-android')!;
+    expect(() => calcularMarcaAgua(android, { dominio: '   ' })).toThrow();
   });
 });

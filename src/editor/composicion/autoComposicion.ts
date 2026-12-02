@@ -1,11 +1,62 @@
 import { calcularZonaSegura } from '../exportacion/zonaSegura';
 import type { FormatoExportacion, OpcionesZonaSegura, Pieza, Plantilla, Rectangulo } from './tipos';
 
+export const MAX_PIEZAS_AUTO_COMPOSICION = 24;
+
 const PATRON_ROTACION_POLAROID = [-1, 0.84, 0.64, -0.76, 0.48, -0.56] as const;
+
+function intersectan(a: Rectangulo, b: Rectangulo): boolean {
+  return a.x < b.x + b.ancho && a.x + a.ancho > b.x && a.y < b.y + b.alto && a.y + a.alto > b.y;
+}
+
+/**
+ * Calcula el rectángulo envolvente (axis-aligned bounding box) de una caja
+ * rotada `grados` alrededor de su centro geométrico.
+ */
+export function calcularBoundingBoxRotado(caja: Rectangulo, grados: number): Rectangulo {
+  if (grados === 0) return caja;
+  const rad = (Math.abs(grados) * Math.PI) / 180;
+  const cos = Math.cos(rad);
+  const sin = Math.sin(rad);
+  const anchoRotado = caja.ancho * cos + caja.alto * sin;
+  const altoRotado = caja.ancho * sin + caja.alto * cos;
+  const cx = caja.x + caja.ancho / 2;
+  const cy = caja.y + caja.alto / 2;
+
+  return {
+    x: cx - anchoRotado / 2,
+    y: cy - altoRotado / 2,
+    ancho: anchoRotado,
+    alto: altoRotado,
+  };
+}
+
+/**
+ * Encoge uniformemente una caja alrededor de su centro para que, al rotarla
+ * `grados`, su bounding box permanezca íntegramente dentro de la celda original.
+ */
+function ajustarCajaParaRotacion(celda: Rectangulo, grados: number): Rectangulo {
+  if (grados === 0) return celda;
+  const bbox = calcularBoundingBoxRotado(celda, grados);
+  const escala = Math.min(celda.ancho / bbox.ancho, celda.alto / bbox.alto, 1);
+  const nuevoAncho = Math.max(1, Math.floor(celda.ancho * escala));
+  const nuevoAlto = Math.max(1, Math.floor(celda.alto * escala));
+  const dx = Math.floor((celda.ancho - nuevoAncho) / 2);
+  const dy = Math.floor((celda.alto - nuevoAlto) / 2);
+
+  return {
+    x: celda.x + dx,
+    y: celda.y + dy,
+    ancho: nuevoAncho,
+    alto: nuevoAlto,
+  };
+}
 
 function calcularColumnas(cantidad: number, formato: FormatoExportacion): number {
   if (cantidad <= 1) return 1;
   if (formato.orientacion === 'vertical') {
+    // 2 piezas en vertical se ven mucho mejor apiladas (1×2) que en dos tiras estrechas (2×1).
+    if (cantidad === 2) return 1;
     if (cantidad <= 6) return 2;
     if (cantidad <= 12) return 3;
     return Math.ceil(Math.sqrt(cantidad));
@@ -27,29 +78,26 @@ function calcularProporcionesFila(
   return Array.from({ length: enFila }, () => 1 / enFila);
 }
 
-function calcularCeldas(
-  cantidad: number,
+function construirRejilla(
+  columnas: number,
+  filas: number,
+  maxCeldas: number,
   areaUtil: Rectangulo,
-  formato: FormatoExportacion,
   plantilla: Plantilla,
 ): Rectangulo[] {
-  const columnas = calcularColumnas(cantidad, formato);
-  const filas = Math.ceil(cantidad / columnas);
   const gap = Math.max(
-    4,
+    1,
     Math.round(Math.min(areaUtil.ancho, areaUtil.alto) * plantilla.separacionRelativa),
   );
-
   const altoDisponible = areaUtil.alto - gap * (filas - 1);
   const altoFilaBase = Math.max(1, Math.floor(altoDisponible / filas));
   const esEditorial = plantilla.modo === 'editorial';
-  const margenPolaroid = plantilla.modo === 'polaroid' ? 0.04 : 0;
 
   const celdas: Rectangulo[] = [];
   let cursorY = areaUtil.y;
 
-  for (let fila = 0; fila < filas; fila++) {
-    const restantes = cantidad - celdas.length;
+  for (let fila = 0; fila < filas && celdas.length < maxCeldas; fila++) {
+    const restantes = maxCeldas - celdas.length;
     const enFila = Math.min(columnas, restantes);
     const altoFila =
       fila === filas - 1
@@ -67,14 +115,11 @@ function calcularCeldas(
           ? Math.max(1, areaUtil.x + areaUtil.ancho - cursorX)
           : Math.max(1, Math.floor(anchoDisponible * proporcion));
 
-      const insetX = Math.floor(anchoCelda * margenPolaroid);
-      const insetY = Math.floor(altoFila * margenPolaroid);
-
       celdas.push({
-        x: cursorX + insetX,
-        y: cursorY + insetY,
-        ancho: Math.max(1, anchoCelda - insetX * 2),
-        alto: Math.max(1, altoFila - insetY * 2),
+        x: cursorX,
+        y: cursorY,
+        ancho: anchoCelda,
+        alto: altoFila,
       });
 
       cursorX += anchoCelda + gap;
@@ -87,15 +132,52 @@ function calcularCeldas(
 }
 
 /**
+ * Encuentra suficientes celdas libres dentro de `areaUtil` sin solapar ningún
+ * rectángulo bloqueado. Si la rejilla base no deja bastantes huecos libres,
+ * subdivide la rejilla progresivamente hasta encontrar sitio.
+ */
+function calcularCeldasSinSolape(
+  cantidadLibres: number,
+  bloqueadas: readonly Rectangulo[],
+  areaUtil: Rectangulo,
+  formato: FormatoExportacion,
+  plantilla: Plantilla,
+): Rectangulo[] {
+  const colsBase = calcularColumnas(cantidadLibres, formato);
+  const filasBase = Math.ceil(cantidadLibres / colsBase);
+
+  if (bloqueadas.length === 0) {
+    return construirRejilla(colsBase, filasBase, cantidadLibres, areaUtil, plantilla);
+  }
+
+  for (let extra = 0; extra <= 6; extra++) {
+    const cols = colsBase + Math.floor(extra / 2);
+    const filas = filasBase + Math.ceil(extra / 2);
+    const candidatas = construirRejilla(cols, filas, cols * filas, areaUtil, plantilla);
+    const disponibles = candidatas.filter(
+      (celda) => !bloqueadas.some((bloqueada) => intersectan(celda, bloqueada)),
+    );
+    if (disponibles.length >= cantidadLibres) {
+      return disponibles.slice(0, cantidadLibres);
+    }
+  }
+
+  // Respaldo extremo: si las bloqueadas cubren casi todo el lienzo, devuelve las
+  // celdas de la rejilla base para no perder piezas.
+  return construirRejilla(colsBase, filasBase, cantidadLibres, areaUtil, plantilla);
+}
+
+/**
  * Reorganiza las piezas no bloqueadas dentro de la zona segura del formato
  * según el modo de la plantilla (rejilla, editorial o polaroid).
  *
  * Invariantes:
  * - Función pura y determinista: no muta la entrada y devuelve el mismo layout
  *   ante los mismos parámetros.
- * - Las piezas con `bloqueada: true` mantienen exactamente sus coordenadas.
- * - En modos `rejilla` y `editorial`, ninguna pieza se solapa ni invade la zona
- *   del reloj ni la banda inferior de marca de agua.
+ * - Las piezas con `bloqueada: true` mantienen exactamente sus coordenadas y se
+ *   respetan como obstáculos para evitar solapes con las piezas libres.
+ * - Todas las piezas compuestas (incluido su bounding box rotado en modo polaroid)
+ *   permanecen íntegramente dentro de `areaUtil`, respetando la zona del reloj.
  */
 export function componerAutomaticamente(
   piezas: readonly Pieza[],
@@ -104,10 +186,20 @@ export function componerAutomaticamente(
   opciones: OpcionesZonaSegura = {},
 ): Pieza[] {
   if (piezas.length === 0) return [];
+  if (piezas.length > MAX_PIEZAS_AUTO_COMPOSICION) {
+    throw new Error(
+      `La composición automática admite un máximo de ${MAX_PIEZAS_AUTO_COMPOSICION} piezas.`,
+    );
+  }
 
   const indicesLibres: number[] = [];
+  const obstaculosBloqueados: Rectangulo[] = [];
+
   for (let i = 0; i < piezas.length; i++) {
-    if (!piezas[i]!.bloqueada) {
+    const pieza = piezas[i]!;
+    if (pieza.bloqueada) {
+      obstaculosBloqueados.push(calcularBoundingBoxRotado(pieza, pieza.rotacion));
+    } else {
       indicesLibres.push(i);
     }
   }
@@ -117,7 +209,13 @@ export function componerAutomaticamente(
   }
 
   const { areaUtil } = calcularZonaSegura(formato, opciones);
-  const celdas = calcularCeldas(indicesLibres.length, areaUtil, formato, plantilla);
+  const celdas = calcularCeldasSinSolape(
+    indicesLibres.length,
+    obstaculosBloqueados,
+    areaUtil,
+    formato,
+    plantilla,
+  );
 
   const resultado: Pieza[] = piezas.map((pieza) => ({ ...pieza }));
 
@@ -135,12 +233,14 @@ export function componerAutomaticamente(
         ? Number((factorRotacion * plantilla.rotacionMaximaGrados).toFixed(1))
         : 0;
 
+    const cajaAjustada = ajustarCajaParaRotacion(celda, rotacion);
+
     resultado[indiceOriginal] = {
       ...pieza,
-      x: celda.x,
-      y: celda.y,
-      ancho: celda.ancho,
-      alto: celda.alto,
+      x: cajaAjustada.x,
+      y: cajaAjustada.y,
+      ancho: cajaAjustada.ancho,
+      alto: cajaAjustada.alto,
       rotacion,
     };
   }

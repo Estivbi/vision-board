@@ -65,6 +65,9 @@ export interface EspecificacionMarcaAgua {
   readonly tamanoFuente: number;
   readonly opacidad: number;
   readonly alineacion: 'center';
+  readonly lineaBase: 'middle';
+  /** Tono de tinta recomendado según el fondo del tablero (contraste sobre claro u oscuro). */
+  readonly tono: 'oscuro' | 'claro';
 }
 
 export interface RecetaArmonizacion {
@@ -75,9 +78,12 @@ export interface RecetaArmonizacion {
   readonly grano: number;
 }
 
+export type EstadoCatalogo = 'aprobada' | 'borrador';
+
 export interface Paleta {
   readonly id: string;
   readonly nombre: string;
+  readonly estado: EstadoCatalogo;
   readonly fondo: string;
   readonly superficie: string;
   readonly borde: string;
@@ -91,6 +97,7 @@ export interface Plantilla {
   readonly id: string;
   readonly nombre: string;
   readonly descripcion: string;
+  readonly estado: EstadoCatalogo;
   readonly paletaId: string;
   readonly modo: ModoComposicion;
   readonly marco: EstiloMarco;
@@ -117,6 +124,7 @@ interface PiezaBase {
   readonly y: number;
   readonly ancho: number;
   readonly alto: number;
+  /** Rotación en grados alrededor del centro geométrico de la pieza. */
   readonly rotacion: number;
   readonly bloqueada: boolean;
   readonly area?: AreaVida;
@@ -126,6 +134,8 @@ export interface PiezaImagen extends PiezaBase {
   readonly tipo: 'imagen';
   readonly imagenId: string;
   readonly textoAlternativo: string;
+  /** Encuadre al renderizar dentro de la caja: 'cubrir' evita deformar la foto. */
+  readonly ajuste?: 'cubrir' | 'contener';
   readonly pie?: string;
 }
 

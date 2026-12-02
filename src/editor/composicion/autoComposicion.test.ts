@@ -1,7 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { obtenerFormatoPorId } from '../exportacion/formatos';
 import { calcularZonaSegura } from '../exportacion/zonaSegura';
-import { componerAutomaticamente } from './autoComposicion';
+import {
+  MAX_PIEZAS_AUTO_COMPOSICION,
+  calcularBoundingBoxRotado,
+  componerAutomaticamente,
+} from './autoComposicion';
 import { obtenerPlantillaPorId } from './plantillas';
 import type { Pieza, Rectangulo } from './tipos';
 
@@ -35,6 +39,16 @@ describe('composición automática', () => {
     expect(componerAutomaticamente([], iphone, editorial)).toEqual([]);
   });
 
+  it('rechaza superar el límite máximo de piezas para evitar celdas degeneradas', () => {
+    expect(() =>
+      componerAutomaticamente(
+        crearPiezasPrueba(MAX_PIEZAS_AUTO_COMPOSICION + 1),
+        iphone,
+        editorial,
+      ),
+    ).toThrow();
+  });
+
   it('es determinista y no muta las piezas de entrada', () => {
     const entrada = crearPiezasPrueba(5);
     const instantanea = structuredClone(entrada);
@@ -44,6 +58,12 @@ describe('composición automática', () => {
 
     expect(primera).toEqual(segunda);
     expect(entrada).toEqual(instantanea);
+  });
+
+  it('apila 2 piezas en 1 columna en formatos verticales para evitar tiras estrechas', () => {
+    const resultado = componerAutomaticamente(crearPiezasPrueba(2), iphone, nocturno);
+    expect(resultado[0]!.x).toBe(resultado[1]!.x);
+    expect(resultado[1]!.y).toBeGreaterThan(resultado[0]!.y + resultado[0]!.alto);
   });
 
   it('coloca entre 1 y 12 piezas dentro del área útil sin solapes en modos rejilla y editorial', () => {
@@ -78,37 +98,50 @@ describe('composición automática', () => {
     }
   });
 
-  it('aplica rotaciones acotadas en el modo polaroid manteniendo las cajas dentro del área útil', () => {
-    const { areaUtil } = calcularZonaSegura(iphone);
-    const resultado = componerAutomaticamente(crearPiezasPrueba(5), iphone, polaroid);
+  it('mantiene el bounding box rotado dentro del área útil en modo polaroid (5 y 12 piezas)', () => {
+    const { areaUtil, zonaReloj } = calcularZonaSegura(iphone, { mantenerZonaReloj: true });
 
-    expect(resultado.some((p) => p.rotacion !== 0)).toBe(true);
-    for (const pieza of resultado) {
-      expect(Math.abs(pieza.rotacion)).toBeLessThanOrEqual(polaroid.rotacionMaximaGrados);
-      expect(pieza.x).toBeGreaterThanOrEqual(areaUtil.x);
-      expect(pieza.y).toBeGreaterThanOrEqual(areaUtil.y);
-      expect(pieza.x + pieza.ancho).toBeLessThanOrEqual(areaUtil.x + areaUtil.ancho + 1);
-      expect(pieza.y + pieza.alto).toBeLessThanOrEqual(areaUtil.y + areaUtil.alto + 1);
+    for (const n of [5, 12]) {
+      const resultado = componerAutomaticamente(crearPiezasPrueba(n), iphone, polaroid, {
+        mantenerZonaReloj: true,
+      });
+
+      expect(resultado.some((p) => p.rotacion !== 0)).toBe(true);
+      for (const pieza of resultado) {
+        expect(Math.abs(pieza.rotacion)).toBeLessThanOrEqual(polaroid.rotacionMaximaGrados);
+        const bbox = calcularBoundingBoxRotado(pieza, pieza.rotacion);
+        expect(bbox.x).toBeGreaterThanOrEqual(areaUtil.x - 1);
+        expect(bbox.y).toBeGreaterThanOrEqual(zonaReloj!.alto - 1);
+        expect(bbox.x + bbox.ancho).toBeLessThanOrEqual(areaUtil.x + areaUtil.ancho + 1);
+        expect(bbox.y + bbox.alto).toBeLessThanOrEqual(areaUtil.y + areaUtil.alto + 1);
+      }
     }
   });
 
-  it('respeta las piezas bloqueadas sin modificar sus coordenadas ni rotación', () => {
+  it('respeta las piezas bloqueadas sin modificarlas ni solapar las piezas libres sobre ellas', () => {
     const piezas = crearPiezasPrueba(4);
     const bloqueada: Pieza = {
       ...piezas[1]!,
-      x: 123,
-      y: 987,
-      ancho: 250,
-      alto: 300,
-      rotacion: 7,
+      x: 120,
+      y: 750,
+      ancho: 260,
+      alto: 320,
+      rotacion: 0,
       bloqueada: true,
     };
     const entrada = [piezas[0]!, bloqueada, piezas[2]!, piezas[3]!];
 
     const resultado = componerAutomaticamente(entrada, iphone, editorial);
-    const bloqueadaResultado = resultado.find((p) => p.id === bloqueada.id);
+    expect(resultado.map((p) => p.id)).toEqual(entrada.map((p) => p.id));
 
+    const bloqueadaResultado = resultado[1]!;
     expect(bloqueadaResultado).toEqual(bloqueada);
+
+    for (let i = 0; i < resultado.length; i++) {
+      for (let j = i + 1; j < resultado.length; j++) {
+        expect(seSolapan(resultado[i]!, resultado[j]!)).toBe(false);
+      }
+    }
   });
 
   it('desplaza las piezas por debajo de la zona del reloj cuando está activada', () => {
