@@ -1,0 +1,944 @@
+---
+// Maqueta visual del Hito 0b: valida las 3 plantillas definidas en DESIGN.md
+// con las mismas 5 fotos sintéticas de fixtures/muestra/ y 0 KB de JavaScript.
+// Los controles interactivos (reloj, armonización y guías) funcionan en CSS puro.
+import BaseLayout from '../layouts/BaseLayout.astro';
+import viajeImg from '../../fixtures/muestra/viaje.jpg';
+import enfoqueImg from '../../fixtures/muestra/enfoque.jpg';
+import saludImg from '../../fixtures/muestra/salud.jpg';
+import hogarImg from '../../fixtures/muestra/hogar.jpg';
+import lecturaImg from '../../fixtures/muestra/lectura.jpg';
+---
+
+<BaseLayout
+  title="Preview de plantillas · Hito 0b · Vision board"
+  description="Maqueta visual de las 3 plantillas iniciales en formato pantalla de bloqueo (1170×2532)."
+>
+  <main class="preview-root mx-auto max-w-6xl px-4 py-10 sm:px-6 sm:py-14">
+    <header class="mb-8 max-w-2xl">
+      <p class="font-[family-name:var(--font-mono-editorial)] text-xs tracking-[0.16em] text-[var(--color-acento)] uppercase">
+        Hito 0b · Validación visual
+      </p>
+      <h1 class="mt-2 font-[family-name:var(--font-serif-editorial)] text-3xl leading-tight font-normal sm:text-4xl">
+        Tres plantillas, las mismas cinco fotos
+      </h1>
+      <p class="mt-3 text-sm leading-relaxed text-[var(--color-tinta-suave)] sm:text-base">
+        Proporción real de pantalla de bloqueo (<code class="text-xs">1170 × 2532</code>). Usa los
+        controles para probar cómo conviven con el reloj del móvil y el efecto de la armonización de
+        color.
+      </p>
+    </header>
+
+    <input type="checkbox" id="toggle-reloj" class="sr-only" checked />
+    <input type="checkbox" id="toggle-armonizar" class="sr-only" checked />
+    <input type="checkbox" id="toggle-zonas" class="sr-only" />
+
+    <div
+      class="controls-bar mb-10 flex flex-wrap items-center gap-3 rounded-xl border border-[var(--color-borde)] bg-[var(--color-superficie)] p-3 shadow-xs"
+      role="group"
+      aria-label="Opciones de vista previa"
+    >
+      <label for="toggle-reloj" class="control-pill pill-reloj">
+        <span class="dot" aria-hidden="true"></span>
+        Simular reloj pantalla bloqueo
+      </label>
+      <label for="toggle-armonizar" class="control-pill pill-armonizar">
+        <span class="dot" aria-hidden="true"></span>
+        Armonización de color + grano
+      </label>
+      <label for="toggle-zonas" class="control-pill pill-zonas">
+        <span class="dot" aria-hidden="true"></span>
+        Mostrar guías de zona segura
+      </label>
+    </div>
+
+    <div class="grid grid-cols-1 gap-12 md:grid-cols-3 md:gap-8">
+      <!-- ==================== PLANTILLA 1: EDITORIAL PAPEL ==================== -->
+      <article class="flex flex-col items-center">
+        <div class="phone-shell">
+          <div class="board board-papel" role="img" aria-label="Maqueta plantilla Editorial Papel">
+            <div class="grain-layer" aria-hidden="true"></div>
+
+            <!-- Guías de zona segura -->
+            <div class="safe-guides" aria-hidden="true">
+              <div class="safe-top">
+                <span>Zona reloj · 27 %</span>
+              </div>
+              <div class="safe-bottom">
+                <span>Zona firma · 9 %</span>
+              </div>
+            </div>
+
+            <!-- Reloj simulado iOS (tinta oscura sobre papel claro) -->
+            <div class="lockscreen lockscreen-dark" aria-hidden="true">
+              <div class="lock-date">Martes, 12 de enero</div>
+              <div class="lock-time">09:41</div>
+            </div>
+
+            <!-- Contenido útil: 27% a 91% -->
+            <div class="papel-canvas">
+              <div class="papel-header">
+                <span class="papel-kicker">2027 · A MI RITMO</span>
+                <span class="papel-rule"></span>
+              </div>
+
+              <div class="papel-grid">
+                <figure class="papel-card papel-span-tall">
+                  <div class="papel-photo-wrap">
+                    <img
+                      src={viajeImg.src}
+                      width={viajeImg.width}
+                      height={viajeImg.height}
+                      alt="Costa mediterránea al atardecer"
+                      class="photo-base"
+                    />
+                  </div>
+                  <figcaption class="papel-cap">
+                    <span class="papel-num">01</span>
+                    <span>Viajar a la costa en otoño</span>
+                  </figcaption>
+                </figure>
+
+                <div class="papel-right-col">
+                  <figure class="papel-card">
+                    <div class="papel-photo-wrap aspect-[4/3]">
+                      <img
+                        src={saludImg.src}
+                        width={saludImg.width}
+                        height={saludImg.height}
+                        alt="Sendero de bosque al amanecer"
+                        class="photo-base"
+                      />
+                    </div>
+                    <figcaption class="papel-cap">
+                      <span class="papel-num">02</span>
+                      <span>Correr 3 mañanas</span>
+                    </figcaption>
+                  </figure>
+
+                  <div class="papel-quote">
+                    <p>Pequeños pasos cada semana.</p>
+                  </div>
+                </div>
+
+                <figure class="papel-card">
+                  <div class="papel-photo-wrap aspect-[4/5]">
+                    <img
+                      src={enfoqueImg.src}
+                      width={enfoqueImg.width}
+                      height={enfoqueImg.height}
+                      alt="Escritorio luminoso con cuaderno"
+                      class="photo-base"
+                    />
+                  </div>
+                  <figcaption class="papel-cap">
+                    <span class="papel-num">03</span>
+                    <span>Proyecto propio</span>
+                  </figcaption>
+                </figure>
+
+                <figure class="papel-card">
+                  <div class="papel-photo-wrap aspect-[4/5]">
+                    <img
+                      src={hogarImg.src}
+                      width={hogarImg.width}
+                      height={hogarImg.height}
+                      alt="Salón luminoso con sillón de lino"
+                      class="photo-base"
+                    />
+                  </div>
+                  <figcaption class="papel-cap">
+                    <span class="papel-num">04</span>
+                    <span>Hogar con calma</span>
+                  </figcaption>
+                </figure>
+              </div>
+            </div>
+
+            <div class="watermark watermark-dark">visionboard.app/m</div>
+            <div class="home-indicator home-indicator-dark" aria-hidden="true"></div>
+          </div>
+        </div>
+
+        <div class="mt-5 w-full max-w-[310px]">
+          <h2 class="font-[family-name:var(--font-serif-editorial)] text-xl">1. Editorial Papel</h2>
+          <p class="mt-1 text-sm text-[var(--color-tinta-suave)]">
+            Revista independiente cálida. Rejilla asimétrica, filetes finos y pies numerados. Ideal
+            para tableros ordenados con mucha claridad.
+          </p>
+        </div>
+      </article>
+
+      <!-- ==================== PLANTILLA 2: POLAROID & DIARIO ==================== -->
+      <article class="flex flex-col items-center">
+        <div class="phone-shell">
+          <div
+            class="board board-polaroid"
+            role="img"
+            aria-label="Maqueta plantilla Polaroid y Diario"
+          >
+            <div class="grain-layer" aria-hidden="true"></div>
+
+            <div class="safe-guides" aria-hidden="true">
+              <div class="safe-top">
+                <span>Zona reloj · 27 %</span>
+              </div>
+              <div class="safe-bottom">
+                <span>Zona firma · 9 %</span>
+              </div>
+            </div>
+
+            <div class="lockscreen lockscreen-dark" aria-hidden="true">
+              <div class="lock-date">Martes, 12 de enero</div>
+              <div class="lock-time">09:41</div>
+            </div>
+
+            <div class="polaroid-canvas">
+              <div class="polaroid-title-strip">
+                <span>Mi año 2027</span>
+              </div>
+
+              <div class="polaroid-stage">
+                <figure class="polaroid-frame pol-1">
+                  <span class="washi washi-a" aria-hidden="true"></span>
+                  <div class="pol-img-wrap">
+                    <img
+                      src={viajeImg.src}
+                      width={viajeImg.width}
+                      height={viajeImg.height}
+                      alt="Costa mediterránea al atardecer"
+                      class="photo-base"
+                    />
+                  </div>
+                  <figcaption>otoño en el sur</figcaption>
+                </figure>
+
+                <figure class="polaroid-frame pol-2">
+                  <div class="pol-img-wrap">
+                    <img
+                      src={enfoqueImg.src}
+                      width={enfoqueImg.width}
+                      height={enfoqueImg.height}
+                      alt="Escritorio luminoso con cuaderno"
+                      class="photo-base"
+                    />
+                  </div>
+                  <figcaption>crear sin prisa</figcaption>
+                </figure>
+
+                <div class="pol-note">
+                  <p>
+                    Menos ruido,
+                    <br />
+                    más intención.
+                  </p>
+                </div>
+
+                <figure class="polaroid-frame pol-3">
+                  <span class="washi washi-b" aria-hidden="true"></span>
+                  <div class="pol-img-wrap">
+                    <img
+                      src={hogarImg.src}
+                      width={hogarImg.width}
+                      height={hogarImg.height}
+                      alt="Salón luminoso con sillón de lino"
+                      class="photo-base"
+                    />
+                  </div>
+                  <figcaption>luz en casa</figcaption>
+                </figure>
+
+                <figure class="polaroid-frame pol-4">
+                  <div class="pol-img-wrap">
+                    <img
+                      src={lecturaImg.src}
+                      width={lecturaImg.width}
+                      height={lecturaImg.height}
+                      alt="Pila de libros con flores secas"
+                      class="photo-base"
+                    />
+                  </div>
+                  <figcaption>12 libros</figcaption>
+                </figure>
+              </div>
+            </div>
+
+            <div class="watermark watermark-dark">visionboard.app/m</div>
+            <div class="home-indicator home-indicator-dark" aria-hidden="true"></div>
+          </div>
+        </div>
+
+        <div class="mt-5 w-full max-w-[310px]">
+          <h2 class="font-[family-name:var(--font-serif-editorial)] text-xl">
+            2. Polaroid &amp; Diario
+          </h2>
+          <p class="mt-1 text-sm text-[var(--color-tinta-suave)]">
+            Collage táctil sobre lino con marcos fotográficos, rotaciones medidas y notas de
+            cuaderno. Acabado película mate.
+          </p>
+        </div>
+      </article>
+
+      <!-- ==================== PLANTILLA 3: NOCTURNO OLED ==================== -->
+      <article class="flex flex-col items-center">
+        <div class="phone-shell">
+          <div class="board board-nocturno" role="img" aria-label="Maqueta plantilla Nocturno OLED">
+            <div class="grain-layer" aria-hidden="true"></div>
+
+            <div class="safe-guides safe-guides-light" aria-hidden="true">
+              <div class="safe-top">
+                <span>Zona reloj · 27 %</span>
+              </div>
+              <div class="safe-bottom">
+                <span>Zona firma · 9 %</span>
+              </div>
+            </div>
+
+            <div class="lockscreen lockscreen-light" aria-hidden="true">
+              <div class="lock-date">Martes, 12 de enero</div>
+              <div class="lock-time">09:41</div>
+            </div>
+
+            <div class="nocturno-canvas">
+              <div class="nocturno-grid">
+                <figure class="noc-card noc-wide">
+                  <img
+                    src={saludImg.src}
+                    width={saludImg.width}
+                    height={saludImg.height}
+                    alt="Sendero de bosque al amanecer"
+                    class="photo-base"
+                  />
+                  <div class="noc-vignette" aria-hidden="true"></div>
+                  <figcaption>RITMO · CORRER AL AMANECER</figcaption>
+                </figure>
+
+                <figure class="noc-card noc-square">
+                  <img
+                    src={enfoqueImg.src}
+                    width={enfoqueImg.width}
+                    height={enfoqueImg.height}
+                    alt="Escritorio luminoso con cuaderno"
+                    class="photo-base"
+                  />
+                  <div class="noc-vignette" aria-hidden="true"></div>
+                  <figcaption>ENFOQUE</figcaption>
+                </figure>
+
+                <figure class="noc-card noc-square">
+                  <img
+                    src={lecturaImg.src}
+                    width={lecturaImg.width}
+                    height={lecturaImg.height}
+                    alt="Pila de libros con flores secas"
+                    class="photo-base"
+                  />
+                  <div class="noc-vignette" aria-hidden="true"></div>
+                  <figcaption>12 LIBROS</figcaption>
+                </figure>
+
+                <div class="noc-mantra">
+                  <span class="noc-tag">2027</span>
+                  <p>Un foco claro cada mes.</p>
+                </div>
+
+                <figure class="noc-card noc-tall">
+                  <img
+                    src={viajeImg.src}
+                    width={viajeImg.width}
+                    height={viajeImg.height}
+                    alt="Costa mediterránea al atardecer"
+                    class="photo-base"
+                  />
+                  <div class="noc-vignette" aria-hidden="true"></div>
+                  <figcaption>VIAJES</figcaption>
+                </figure>
+
+                <figure class="noc-card noc-tall">
+                  <img
+                    src={hogarImg.src}
+                    width={hogarImg.width}
+                    height={hogarImg.height}
+                    alt="Salón luminoso con sillón de lino"
+                    class="photo-base"
+                  />
+                  <div class="noc-vignette" aria-hidden="true"></div>
+                  <figcaption>HOGAR</figcaption>
+                </figure>
+              </div>
+            </div>
+
+            <div class="watermark watermark-light">visionboard.app/m</div>
+            <div class="home-indicator home-indicator-light" aria-hidden="true"></div>
+          </div>
+        </div>
+
+        <div class="mt-5 w-full max-w-[310px]">
+          <h2 class="font-[family-name:var(--font-serif-editorial)] text-xl">3. Nocturno OLED</h2>
+          <p class="mt-1 text-sm text-[var(--color-tinta-suave)]">
+            Fondo obsidiana cálido pensado para que el reloj blanco del móvil destaque sin ruido
+            visual. Contraste cinematográfico contenido.
+          </p>
+        </div>
+      </article>
+    </div>
+  </main>
+</BaseLayout>
+
+<style>
+  /* ==================== CONTROLES 100 % CSS ==================== */
+  .control-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.45rem 0.85rem;
+    border-radius: 999px;
+    border: 1px solid var(--color-borde);
+    background: var(--color-fondo);
+    color: var(--color-tinta-suave);
+    font-size: 0.8125rem;
+    cursor: pointer;
+    user-select: none;
+    transition:
+      background-color 150ms ease,
+      color 150ms ease,
+      border-color 150ms ease;
+  }
+
+  .control-pill .dot {
+    width: 0.5rem;
+    height: 0.5rem;
+    border-radius: 999px;
+    background: var(--color-borde);
+  }
+
+  #toggle-reloj:checked ~ .controls-bar .pill-reloj,
+  #toggle-armonizar:checked ~ .controls-bar .pill-armonizar,
+  #toggle-zonas:checked ~ .controls-bar .pill-zonas {
+    background: var(--color-tinta);
+    border-color: var(--color-tinta);
+    color: #faf8f5;
+  }
+
+  #toggle-reloj:checked ~ .controls-bar .pill-reloj .dot,
+  #toggle-armonizar:checked ~ .controls-bar .pill-armonizar .dot,
+  #toggle-zonas:checked ~ .controls-bar .pill-zonas .dot {
+    background: #d98262;
+  }
+
+  #toggle-reloj:not(:checked) ~ div .lockscreen,
+  #toggle-reloj:not(:checked) ~ div .home-indicator {
+    opacity: 0;
+  }
+
+  #toggle-zonas:checked ~ div .safe-guides {
+    opacity: 1;
+  }
+
+  /* ==================== MARCO DE MÓVIL (1170 x 2532) ==================== */
+  .phone-shell {
+    width: 100%;
+    max-width: 310px;
+    aspect-ratio: 1170 / 2532;
+    padding: 8px;
+    border-radius: 44px;
+    background: #1c1a18;
+    box-shadow:
+      0 22px 48px -12px rgb(30 27 24 / 0.24),
+      0 2px 6px rgb(30 27 24 / 0.14);
+  }
+
+  .board {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    border-radius: 36px;
+    overflow: hidden;
+    isolation: isolate;
+  }
+
+  .photo-base {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+    transition: filter 220ms ease;
+  }
+
+  /* Grano analógico sutil en CSS puro (SVG data URI local, cero peticiones de red) */
+  .grain-layer {
+    position: absolute;
+    inset: 0;
+    z-index: 20;
+    pointer-events: none;
+    opacity: 0;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 120 120' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.5'/%3E%3C/svg%3E");
+    background-size: 120px 120px;
+    mix-blend-mode: overlay;
+    transition: opacity 220ms ease;
+  }
+
+  #toggle-armonizar:checked ~ div .board-papel .grain-layer {
+    opacity: 0.14;
+  }
+  #toggle-armonizar:checked ~ div .board-polaroid .grain-layer {
+    opacity: 0.18;
+  }
+  #toggle-armonizar:checked ~ div .board-nocturno .grain-layer {
+    opacity: 0.12;
+  }
+
+  #toggle-armonizar:checked ~ div .board-papel .photo-base {
+    filter: sepia(0.14) saturate(0.88) contrast(1.03) brightness(0.99);
+  }
+  #toggle-armonizar:checked ~ div .board-polaroid .photo-base {
+    filter: contrast(0.93) saturate(0.84) sepia(0.16) brightness(1.03);
+  }
+  #toggle-armonizar:checked ~ div .board-nocturno .photo-base {
+    filter: contrast(1.07) saturate(0.78) brightness(0.88);
+  }
+
+  /* ==================== RELOJ Y ZONA SEGURA ==================== */
+  .lockscreen {
+    position: absolute;
+    top: 8%;
+    left: 0;
+    right: 0;
+    z-index: 30;
+    text-align: center;
+    pointer-events: none;
+    transition: opacity 180ms ease;
+  }
+
+  .lock-date {
+    font-size: 11px;
+    font-weight: 500;
+    letter-spacing: 0.01em;
+    opacity: 0.82;
+  }
+
+  .lock-time {
+    font-size: 56px;
+    font-weight: 600;
+    line-height: 1.02;
+    letter-spacing: -0.03em;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .lockscreen-dark {
+    color: #24201c;
+  }
+
+  .lockscreen-light {
+    color: #f6f2eb;
+  }
+
+  .safe-guides {
+    position: absolute;
+    inset: 0;
+    z-index: 40;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 180ms ease;
+  }
+
+  .safe-top {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 27%;
+    background: rgb(168 74 46 / 0.1);
+    border-bottom: 1px dashed rgb(168 74 46 / 0.7);
+    display: flex;
+    align-items: flex-end;
+    justify-content: flex-end;
+    padding: 4px 10px;
+  }
+
+  .safe-bottom {
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    height: 9%;
+    background: rgb(168 74 46 / 0.1);
+    border-top: 1px dashed rgb(168 74 46 / 0.7);
+    display: flex;
+    align-items: flex-start;
+    justify-content: flex-end;
+    padding: 3px 10px;
+  }
+
+  .safe-guides span {
+    font-family: var(--font-mono-editorial);
+    font-size: 9px;
+    letter-spacing: 0.06em;
+    color: #8f3d25;
+    text-transform: uppercase;
+  }
+
+  .safe-guides-light span {
+    color: #e2b887;
+  }
+
+  .watermark {
+    position: absolute;
+    bottom: 4.4%;
+    left: 0;
+    right: 0;
+    z-index: 25;
+    text-align: center;
+    font-family: var(--font-mono-editorial);
+    font-size: 8.5px;
+    letter-spacing: 0.16em;
+    opacity: 0.6;
+  }
+
+  .watermark-dark {
+    color: #3d362f;
+  }
+
+  .watermark-light {
+    color: #dcd4c7;
+  }
+
+  .home-indicator {
+    position: absolute;
+    bottom: 1.8%;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 34%;
+    height: 3.5px;
+    border-radius: 999px;
+    z-index: 30;
+    opacity: 0.4;
+    transition: opacity 180ms ease;
+  }
+
+  .home-indicator-dark {
+    background: #1f1c18;
+  }
+
+  .home-indicator-light {
+    background: #f4efe6;
+  }
+
+  /* ==================== PLANTILLA 1: EDITORIAL PAPEL ==================== */
+  .board-papel {
+    background: linear-gradient(180deg, #f7f3ec 0%, #f3ede3 100%);
+    color: #1f1c18;
+  }
+
+  .papel-canvas {
+    position: absolute;
+    top: 27%;
+    bottom: 9.5%;
+    left: 6%;
+    right: 6%;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .papel-header {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .papel-kicker {
+    font-family: var(--font-mono-editorial);
+    font-size: 8px;
+    letter-spacing: 0.18em;
+    color: #6b6258;
+    white-space: nowrap;
+  }
+
+  .papel-rule {
+    height: 1px;
+    flex: 1;
+    background: #d8cfc1;
+  }
+
+  .papel-grid {
+    flex: 1;
+    display: grid;
+    grid-template-columns: 1.08fr 0.92fr;
+    grid-template-rows: 1.12fr 0.88fr;
+    gap: 9px;
+    min-height: 0;
+  }
+
+  .papel-card {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+  }
+
+  .papel-photo-wrap {
+    flex: 1;
+    min-height: 0;
+    overflow: hidden;
+    border-radius: 2px;
+    background: #e6dfd4;
+    box-shadow: 0 2px 6px rgb(31 28 24 / 0.08);
+  }
+
+  .papel-cap {
+    margin-top: 4px;
+    display: flex;
+    align-items: baseline;
+    gap: 4px;
+    font-size: 8.5px;
+    line-height: 1.25;
+    color: #3a342e;
+  }
+
+  .papel-num {
+    font-family: var(--font-mono-editorial);
+    font-size: 7.5px;
+    color: #b85d3b;
+  }
+
+  .papel-right-col {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    min-height: 0;
+  }
+
+  .papel-quote {
+    border-top: 1px solid #d8cfc1;
+    border-bottom: 1px solid #d8cfc1;
+    padding: 8px 2px;
+    font-family: var(--font-serif-editorial);
+    font-size: 13px;
+    line-height: 1.25;
+    font-style: italic;
+    color: #1f1c18;
+  }
+
+  /* ==================== PLANTILLA 2: POLAROID & DIARIO ==================== */
+  .board-polaroid {
+    background:
+      radial-gradient(circle at 20% 20%, rgb(255 253 249 / 0.55), transparent 55%),
+      linear-gradient(180deg, #ede7dc 0%, #e4dccd 100%);
+    color: #26211c;
+  }
+
+  .polaroid-canvas {
+    position: absolute;
+    top: 26.5%;
+    bottom: 9.5%;
+    left: 5%;
+    right: 5%;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .polaroid-title-strip {
+    text-align: center;
+    margin-bottom: 4px;
+  }
+
+  .polaroid-title-strip span {
+    font-family: var(--font-serif-editorial);
+    font-style: italic;
+    font-size: 13px;
+    color: #544b42;
+    letter-spacing: 0.02em;
+  }
+
+  .polaroid-stage {
+    position: relative;
+    flex: 1;
+  }
+
+  .polaroid-frame {
+    position: absolute;
+    background: #fffdf9;
+    padding: 6px 6px 17px;
+    border-radius: 2px;
+    box-shadow:
+      0 6px 16px rgb(38 33 28 / 0.14),
+      0 1px 3px rgb(38 33 28 / 0.08);
+  }
+
+  .pol-img-wrap {
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: #ded6c8;
+  }
+
+  .polaroid-frame figcaption {
+    position: absolute;
+    bottom: 3px;
+    left: 6px;
+    right: 6px;
+    text-align: center;
+    font-family: var(--font-serif-editorial);
+    font-style: italic;
+    font-size: 8.5px;
+    color: #4f463d;
+  }
+
+  .pol-1 {
+    top: 2%;
+    left: 1%;
+    width: 53%;
+    height: 49%;
+    transform: rotate(-2.4deg);
+    z-index: 2;
+  }
+
+  .pol-2 {
+    top: 5%;
+    right: 0;
+    width: 48%;
+    height: 41%;
+    transform: rotate(2.1deg);
+    z-index: 1;
+  }
+
+  .pol-3 {
+    bottom: 2%;
+    left: 2%;
+    width: 47%;
+    height: 41%;
+    transform: rotate(1.6deg);
+    z-index: 3;
+  }
+
+  .pol-4 {
+    bottom: 1%;
+    right: 2%;
+    width: 46%;
+    height: 38%;
+    transform: rotate(-1.9deg);
+    z-index: 2;
+  }
+
+  .pol-note {
+    position: absolute;
+    top: 46%;
+    right: 2%;
+    width: 42%;
+    padding: 7px 9px;
+    background: #f7f3ea;
+    border: 1px solid #dbd2c2;
+    transform: rotate(-1deg);
+    z-index: 4;
+    box-shadow: 0 4px 10px rgb(38 33 28 / 0.08);
+  }
+
+  .pol-note p {
+    font-family: var(--font-serif-editorial);
+    font-size: 11px;
+    line-height: 1.25;
+    color: #2c2620;
+  }
+
+  .washi {
+    position: absolute;
+    top: -6px;
+    left: 50%;
+    width: 36px;
+    height: 11px;
+    background: rgb(219 205 182 / 0.78);
+    box-shadow: 0 1px 2px rgb(38 33 28 / 0.08);
+  }
+
+  .washi-a {
+    transform: translateX(-50%) rotate(4deg);
+  }
+
+  .washi-b {
+    transform: translateX(-50%) rotate(-5deg);
+    background: rgb(164 178 160 / 0.65);
+  }
+
+  /* ==================== PLANTILLA 3: NOCTURNO OLED ==================== */
+  .board-nocturno {
+    background:
+      radial-gradient(circle at 50% 18%, rgb(46 42 36 / 0.45), transparent 55%),
+      linear-gradient(180deg, #131211 0%, #0e0d0c 100%);
+    color: #f4efe6;
+  }
+
+  .nocturno-canvas {
+    position: absolute;
+    top: 27%;
+    bottom: 9.5%;
+    left: 5.5%;
+    right: 5.5%;
+    display: flex;
+  }
+
+  .nocturno-grid {
+    flex: 1;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    grid-template-rows: 0.92fr 0.82fr auto 1.15fr;
+    gap: 7px;
+    min-height: 0;
+  }
+
+  .noc-card {
+    position: relative;
+    overflow: hidden;
+    border-radius: 8px;
+    border: 1px solid rgb(244 239 230 / 0.09);
+    background: #1e1c1a;
+    min-height: 0;
+  }
+
+  .noc-wide {
+    grid-column: 1 / -1;
+  }
+
+  .noc-vignette {
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(180deg, transparent 36%, rgb(14 13 12 / 0.86) 100%);
+    pointer-events: none;
+  }
+
+  .noc-card figcaption {
+    position: absolute;
+    bottom: 6px;
+    left: 8px;
+    right: 8px;
+    font-family: var(--font-mono-editorial);
+    font-size: 7.5px;
+    letter-spacing: 0.14em;
+    color: rgb(244 239 230 / 0.88);
+  }
+
+  .noc-mantra {
+    grid-column: 1 / -1;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 9px 11px;
+    border-radius: 8px;
+    background: #1b1917;
+    border: 1px solid rgb(200 169 106 / 0.28);
+  }
+
+  .noc-tag {
+    font-family: var(--font-mono-editorial);
+    font-size: 8px;
+    letter-spacing: 0.16em;
+    color: #c8a96a;
+  }
+
+  .noc-mantra p {
+    font-family: var(--font-serif-editorial);
+    font-size: 12.5px;
+    color: #f4efe6;
+    text-align: right;
+  }
+</style>
