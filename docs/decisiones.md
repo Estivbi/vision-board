@@ -82,13 +82,19 @@ Este documento recoge las decisiones técnicas relevantes del proyecto: el conte
 
 ---
 
-## ADR-007 · Elección de librería de canvas (pendiente antes del Hito 2)
+## ADR-007 · Elección de librería de canvas: `konva` + `react-konva`
 
-- **Estado:** Pendiente
-- **Candidata:** `konva` (`react-konva`)
-- **Criterios a medir antes de decidir:**
-  1. Peso en KB (gzip) añadido al bundle de `/crear`.
-  2. Soporte de gestos táctiles (pellizcar, rotar, arrastrar) en iOS Safari y Chrome Android.
-  3. Calidad y límites reales de exportación a alta resolución en móvil (canvas max size).
-  4. Facilidad para exponer controles equivalentes por teclado y foco accesible.
-- **Alternativas a comparar:** Fabric.js, Canvas 2D propio.
+- **Estado:** Aceptada con OK de Carol (Hito 2)
+- **Contexto:** El editor (`/crear`) necesita arrastrar, redimensionar, rotar, soportar gestos táctiles (pellizcar y rotar en móvil), encuadrar fotos sin deformarlas y exportar a alta resolución en el Hito 4, manteniendo nuestro `Tablero` serializable como única fuente de verdad.
+- **Comparativa medida:**
+
+| Opción | Peso paquete (unpacked) | Peso en `/crear` (gzip) | Táctil | Encaje con React 19 |
+|---|---|---|---|---|
+| **`konva@10.12.0` + `react-konva@19.3.2`** | `1,99 MB` + `100 KB` | **~110,4 KB gzip** sobre React (`177,5 KB` gzip totales medidos en `dist/_astro/`) | `Transformer` + eventos multi-touch | Peer `react@^19.3.0`; declarativo sobre nuestro reducer |
+| `fabric@7.4.0` | `22,2 MB` | ~95–110 KB gzip estimados | Bueno | Estado imperativo paralelo que duplica el modelo |
+| Canvas 2D propio | — | 0 KB | Manual (hit-testing rotado, handles, multi-touch) | Alto coste de mantenimiento |
+
+- **Decisión:** Adoptar `konva` + `react-konva` exclusivamente dentro de la isla `/crear`, y añadir `eslint-plugin-react-hooks` en desarrollo (`0 KB` en producción). *Nota:* `eslint-plugin-jsx-a11y@6.10.2` aún declara `peer eslint <= 9` (incompatible sin `--legacy-peer-deps` con nuestro `eslint@10.16.0`); queda pendiente hasta que publique soporte para ESLint 10.
+- **Consecuencias:**
+  - Las páginas fuera de `/crear` mantienen **0 KB de JavaScript** (verificado por `scripts/verificar-salida.mjs`).
+  - Toda acción del lienzo tiene equivalente accesible en DOM por teclado (`estadoEditor.ts`), evitando depender únicamente del canvas.
