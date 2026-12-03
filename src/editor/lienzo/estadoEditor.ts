@@ -17,6 +17,8 @@ export const MAX_HISTORIAL = 50;
 export const PASO_TECLADO_NORMAL = 8;
 export const PASO_TECLADO_RAPIDO = 32;
 const DESPLAZAMIENTO_DUPLICADO = 24;
+const MIN_ANCHO_PIEZA = 48;
+const MIN_ALTO_PIEZA = 24;
 
 export interface EstadoEditor {
   readonly pasado: readonly Tablero[];
@@ -27,20 +29,33 @@ export interface EstadoEditor {
 
 export type DireccionTeclado = 'arriba' | 'abajo' | 'izquierda' | 'derecha';
 
+export type CambiosPieza = Partial<
+  Pick<Pieza, 'x' | 'y' | 'ancho' | 'alto' | 'rotacion'> & {
+    contenido?: string;
+    color?: string;
+    relleno?: string;
+    pie?: string;
+  }
+>;
+
 export type AccionEditor =
   | { readonly tipo: 'ANADIR_PIEZA'; readonly pieza: Pieza }
   | { readonly tipo: 'SELECCIONAR_PIEZA'; readonly id: string | null }
   | {
       readonly tipo: 'ACTUALIZAR_PIEZA';
       readonly id: string;
-      readonly cambios: Partial<
-        Pick<Pieza, 'x' | 'y' | 'ancho' | 'alto' | 'rotacion'> & {
-          contenido?: string;
-          color?: string;
-          relleno?: string;
-          pie?: string;
-        }
-      >;
+      readonly cambios: CambiosPieza;
+      /**
+       * Si es `false`, actualiza `presente` en vivo sin añadir entrada a `pasado`
+       * (útil durante gestos continuos como pellizco o escritura en input).
+       * Al terminar el gesto se confirma con `CONFIRMAR_HISTORIAL`.
+       */
+      readonly registrarHistorial?: boolean;
+    }
+  | {
+      /** Registra una única entrada de historial a partir de la instantánea previa al gesto. */
+      readonly tipo: 'CONFIRMAR_HISTORIAL';
+      readonly estadoPrevio: Tablero;
     }
   | {
       readonly tipo: 'MOVER_POR_TECLADO';
@@ -48,6 +63,7 @@ export type AccionEditor =
       readonly rapido: boolean;
     }
   | { readonly tipo: 'ROTAR_POR_TECLADO'; readonly deltaGrados: number }
+  | { readonly tipo: 'ESCALAR_POR_TECLADO'; readonly factor: number }
   | { readonly tipo: 'DUPLICAR_PIEZA'; readonly id: string; readonly nuevoId: string }
   | { readonly tipo: 'ELIMINAR_PIEZA'; readonly id: string }
   | { readonly tipo: 'ALTERNAR_BLOQUEO'; readonly id: string }
@@ -100,22 +116,19 @@ export function crearEstadoInicial(opciones: OpcionesEstadoInicial = {}): Estado
   };
 }
 
-/**
- * Registra una nueva versión del tablero en el historial acotado a MAX_HISTORIAL,
- * descartando la rama de rehacer (`futuro`) al bifurcar la edición.
- */
+function empujarAHistorial(pasado: readonly Tablero[], instantanea: Tablero): readonly Tablero[] {
+  return pasado.length >= MAX_HISTORIAL
+    ? [...pasado.slice(pasado.length - MAX_HISTORIAL + 1), instantanea]
+    : [...pasado, instantanea];
+}
+
 function registrarCambio(
   estado: EstadoEditor,
   nuevoPresente: Tablero,
   seleccionId: string | null = estado.seleccionId,
 ): EstadoEditor {
-  const pasadoRecortado =
-    estado.pasado.length >= MAX_HISTORIAL
-      ? [...estado.pasado.slice(estado.pasado.length - MAX_HISTORIAL + 1), estado.presente]
-      : [...estado.pasado, estado.presente];
-
   return {
-    pasado: pasadoRecortado,
+    pasado: empujarAHistorial(estado.pasado, estado.presente),
     presente: {
       ...nuevoPresente,
       actualizadoEn: new Date().toISOString(),
@@ -125,15 +138,37 @@ function registrarCambio(
   };
 }
 
-function aplicarCambiosAPieza(
-  pieza: Pieza,
-  cambios: Extract<AccionEditor, { tipo: 'ACTUALIZAR_PIEZA' }>['cambios'],
-): Pieza {
+function piezasIguales(a: Pieza, b: Pieza): boolean {
+  if (
+    a.id !== b.id ||
+    a.tipo !== b.tipo ||
+    a.x !== b.x ||
+    a.y !== b.y ||
+    a.ancho !== b.ancho ||
+    a.alto !== b.alto ||
+    a.rotacion !== b.rotacion ||
+    a.bloqueada !== b.bloqueada
+  ) {
+    return false;
+  }
+  if (a.tipo === 'texto' && b.tipo === 'texto') {
+    return a.contenido === b.contenido && a.color === b.color && a.variante === b.variante;
+  }
+  if (a.tipo === 'forma' && b.tipo === 'forma') {
+    return a.relleno === b.relleno && a.forma === b.forma;
+  }
+  if (a.tipo === 'imagen' && b.tipo === 'imagen') {
+    return a.imagenId === b.imagenId && a.pie === b.pie;
+  }
+  return false;
+}
+
+function aplicarCambiosAPieza(pieza: Pieza, cambios: CambiosPieza): Pieza {
   const baseActualizada = {
     x: cambios.x ?? pieza.x,
     y: cambios.y ?? pieza.y,
-    ancho: cambios.ancho !== undefined ? Math.max(24, cambios.ancho) : pieza.ancho,
-    alto: cambios.alto !== undefined ? Math.max(24, cambios.alto) : pieza.alto,
+    ancho: cambios.ancho !== undefined ? Math.max(MIN_ANCHO_PIEZA, cambios.ancho) : pieza.ancho,
+    alto: cambios.alto !== undefined ? Math.max(MIN_ALTO_PIEZA, cambios.alto) : pieza.alto,
     rotacion: cambios.rotacion ?? pieza.rotacion,
   };
 
@@ -191,10 +226,33 @@ export function reducerEditor(estado: EstadoEditor, accion: AccionEditor): Estad
       const objetivo = estado.presente.piezas.find((p) => p.id === accion.id);
       if (!objetivo || objetivo.bloqueada) return estado;
 
-      const piezas = estado.presente.piezas.map((p) =>
-        p.id === accion.id ? aplicarCambiosAPieza(p, accion.cambios) : p,
-      );
-      return registrarCambio(estado, { ...estado.presente, piezas });
+      const actualizada = aplicarCambiosAPieza(objetivo, accion.cambios);
+      if (piezasIguales(objetivo, actualizada)) return estado;
+
+      const piezas = estado.presente.piezas.map((p) => (p.id === accion.id ? actualizada : p));
+      const nuevoPresente: Tablero = {
+        ...estado.presente,
+        piezas,
+        actualizadoEn: new Date().toISOString(),
+      };
+
+      if (accion.registrarHistorial === false) {
+        return { ...estado, presente: nuevoPresente };
+      }
+      return registrarCambio(estado, nuevoPresente);
+    }
+
+    case 'CONFIRMAR_HISTORIAL': {
+      const cambioPiezas =
+        accion.estadoPrevio.piezas.length !== estado.presente.piezas.length ||
+        accion.estadoPrevio.piezas.some((p, i) => !piezasIguales(p, estado.presente.piezas[i]!));
+      if (!cambioPiezas) return estado;
+
+      return {
+        ...estado,
+        pasado: empujarAHistorial(estado.pasado, accion.estadoPrevio),
+        futuro: [],
+      };
     }
 
     case 'MOVER_POR_TECLADO': {
@@ -221,6 +279,32 @@ export function reducerEditor(estado: EstadoEditor, accion: AccionEditor): Estad
       const piezas = estado.presente.piezas.map((p) =>
         p.id === objetivo.id
           ? { ...p, rotacion: Number((p.rotacion + accion.deltaGrados).toFixed(1)) }
+          : p,
+      );
+      return registrarCambio(estado, { ...estado.presente, piezas });
+    }
+
+    case 'ESCALAR_POR_TECLADO': {
+      if (!estado.seleccionId || accion.factor <= 0) return estado;
+      const objetivo = estado.presente.piezas.find((p) => p.id === estado.seleccionId);
+      if (!objetivo || objetivo.bloqueada) return estado;
+
+      const nuevoAncho = Math.max(MIN_ANCHO_PIEZA, Math.round(objetivo.ancho * accion.factor));
+      const nuevoAlto = Math.max(MIN_ALTO_PIEZA, Math.round(objetivo.alto * accion.factor));
+      if (nuevoAncho === objetivo.ancho && nuevoAlto === objetivo.alto) return estado;
+
+      const cx = objetivo.x + objetivo.ancho / 2;
+      const cy = objetivo.y + objetivo.alto / 2;
+
+      const piezas = estado.presente.piezas.map((p) =>
+        p.id === objetivo.id
+          ? {
+              ...p,
+              x: Math.round(cx - nuevoAncho / 2),
+              y: Math.round(cy - nuevoAlto / 2),
+              ancho: nuevoAncho,
+              alto: nuevoAlto,
+            }
           : p,
       );
       return registrarCambio(estado, { ...estado.presente, piezas });

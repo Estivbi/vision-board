@@ -94,7 +94,8 @@ Este documento recoge las decisiones técnicas relevantes del proyecto: el conte
 | `fabric@7.4.0` | `22,2 MB` | ~95–110 KB gzip estimados | Bueno | Estado imperativo paralelo que duplica el modelo |
 | Canvas 2D propio | — | 0 KB | Manual (hit-testing rotado, handles, multi-touch) | Alto coste de mantenimiento |
 
-- **Decisión:** Adoptar `konva` + `react-konva` exclusivamente dentro de la isla `/crear`, y añadir `eslint-plugin-react-hooks` en desarrollo (`0 KB` en producción). *Nota:* `eslint-plugin-jsx-a11y@6.10.2` aún declara `peer eslint <= 9` (incompatible sin `--legacy-peer-deps` con nuestro `eslint@10.16.0`); queda pendiente hasta que publique soporte para ESLint 10.
+- **Decisión:** Adoptar `konva` + `react-konva` exclusivamente dentro de la isla `/crear`, y añadir `eslint-plugin-react-hooks` en desarrollo (`0 KB` en producción), ambos aprobados por Carol en el plan del Hito 2. *Nota:* `eslint-plugin-jsx-a11y@6.10.2` aún declara `peer eslint <= 9` (incompatible sin `--legacy-peer-deps` con nuestro `eslint@10.16.0`); queda pendiente hasta que publique soporte para ESLint 10.
+- **Validaciones pendientes en dispositivo real:** los gestos táctiles (pellizco/rotación) y los límites reales de tamaño de canvas en iOS Safari y Chrome Android se validarán en dispositivos reales antes de cerrar exportación (Hito 4), y el flujo E2E de eliminación de EXIF con Playwright se incorporará al aprobar Playwright en los Hitos 3–4.
 - **Consecuencias:**
   - Las páginas fuera de `/crear` mantienen **0 KB de JavaScript** (verificado por `scripts/verificar-salida.mjs`).
-  - Toda acción del lienzo tiene equivalente accesible en DOM por teclado (`estadoEditor.ts`), evitando depender únicamente del canvas.
+  - Toda acción del lienzo (mover, redimensionar, rotar, bloquear, capas, duplicar, eliminar, deshacer/rehacer) tiene equivalente accesible en DOM por teclado (`estadoEditor.ts`), evitando depender únicamente del canvas.

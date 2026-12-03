@@ -38,7 +38,12 @@ interface LienzoKonvaProps {
   readonly urlsImagenes: Readonly<Record<string, string>>;
   readonly mostrarRelojGuia: boolean;
   readonly onSeleccionar: (id: string | null) => void;
-  readonly onTransformar: (id: string, cambios: CambioTransformacion) => void;
+  readonly onTransformar: (
+    id: string,
+    cambios: CambioTransformacion,
+    registrarHistorial?: boolean,
+  ) => void;
+  readonly onConfirmarHistorial: (estadoPrevio: Tablero) => void;
 }
 
 /**
@@ -237,6 +242,7 @@ export function LienzoKonva({
   mostrarRelojGuia,
   onSeleccionar,
   onTransformar,
+  onConfirmarHistorial,
 }: LienzoKonvaProps) {
   const contenedorRef = useRef<HTMLDivElement | null>(null);
   const transformerRef = useRef<Konva.Transformer | null>(null);
@@ -245,6 +251,7 @@ export function LienzoKonva({
     distancia: number;
     angulo: number;
     pieza: Pieza;
+    estadoPrevio: Tablero;
   } | null>(null);
 
   const [anchoContenedor, setAnchoContenedor] = useState(320);
@@ -294,10 +301,17 @@ export function LienzoKonva({
   };
 
   // Gestos multi-touch (pellizcar para escalar y girar con dos dedos) sobre la pieza activa.
+  // Detiene cualquier drag activo en Konva para que onDragEnd no pise el centro, y actualiza
+  // sin ensuciar el historial hasta confirmar una única entrada en touchend.
   const manejarTouchMove = (e: Konva.KonvaEventObject<TouchEvent>) => {
     const touches = e.evt.touches;
     if (touches.length !== 2 || !piezaSeleccionada || piezaSeleccionada.bloqueada) return;
     e.evt.preventDefault();
+
+    const nodoActivo = nodosRef.current.get(piezaSeleccionada.id);
+    if (nodoActivo?.isDragging()) {
+      nodoActivo.stopDrag();
+    }
 
     const t1 = touches[0]!;
     const t2 = touches[1]!;
@@ -305,7 +319,12 @@ export function LienzoKonva({
     const angulo = (Math.atan2(t2.clientY - t1.clientY, t2.clientX - t1.clientX) * 180) / Math.PI;
 
     if (!gestoInicialRef.current) {
-      gestoInicialRef.current = { distancia, angulo, pieza: piezaSeleccionada };
+      gestoInicialRef.current = {
+        distancia,
+        angulo,
+        pieza: piezaSeleccionada,
+        estadoPrevio: tablero,
+      };
       return;
     }
 
@@ -317,17 +336,24 @@ export function LienzoKonva({
     const cy = inicio.pieza.y + inicio.pieza.alto / 2;
     const nuevaRotacion = Number((inicio.pieza.rotacion + (angulo - inicio.angulo)).toFixed(1));
 
-    onTransformar(inicio.pieza.id, {
-      x: Math.round(cx - nuevoAncho / 2),
-      y: Math.round(cy - nuevoAlto / 2),
-      ancho: nuevoAncho,
-      alto: nuevoAlto,
-      rotacion: nuevaRotacion,
-    });
+    onTransformar(
+      inicio.pieza.id,
+      {
+        x: Math.round(cx - nuevoAncho / 2),
+        y: Math.round(cy - nuevoAlto / 2),
+        ancho: nuevoAncho,
+        alto: nuevoAlto,
+        rotacion: nuevaRotacion,
+      },
+      false,
+    );
   };
 
   const limpiarGesto = () => {
-    gestoInicialRef.current = null;
+    if (gestoInicialRef.current) {
+      onConfirmarHistorial(gestoInicialRef.current.estadoPrevio);
+      gestoInicialRef.current = null;
+    }
   };
 
   return (

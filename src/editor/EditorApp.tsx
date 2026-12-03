@@ -41,6 +41,8 @@ export function EditorApp() {
   const [arrastrandoArchivo, setArrastrandoArchivo] = useState(false);
 
   const inputFotoRef = useRef<HTMLInputElement | null>(null);
+  const lienzoRef = useRef<HTMLElement | null>(null);
+  const estadoPrevioTextoRef = useRef<typeof tablero | null>(null);
   const urlsRef = useRef<Record<string, string>>({});
   urlsRef.current = urlsImagenes;
 
@@ -148,6 +150,14 @@ export function EditorApp() {
           dispatch({ tipo: 'DESHACER' });
           setAnuncio('Cambio deshecho.');
         }
+        return;
+      }
+
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'y') {
+        if (estaEnCampo) return;
+        e.preventDefault();
+        dispatch({ tipo: 'REHACER' });
+        setAnuncio('Cambio rehecho.');
       }
     };
 
@@ -204,7 +214,11 @@ export function EditorApp() {
     setAnuncio(`Forma añadida: ${forma}.`);
   };
 
-  const manejarTecladoLienzo = (e: React.KeyboardEvent<HTMLDivElement>) => {
+  const manejarTecladoLienzo = (e: React.KeyboardEvent<HTMLElement>) => {
+    if (e.key === 'Escape') {
+      dispatch({ tipo: 'SELECCIONAR_PIEZA', id: null });
+      return;
+    }
     if (!piezaSeleccionada) return;
     const mapaFlechas = {
       ArrowUp: 'arriba',
@@ -220,6 +234,18 @@ export function EditorApp() {
         direccion: mapaFlechas[e.key as keyof typeof mapaFlechas],
         rapido: e.shiftKey,
       });
+      return;
+    }
+
+    if ((e.key === '+' || e.key === '=') && !piezaSeleccionada.bloqueada) {
+      e.preventDefault();
+      dispatch({ tipo: 'ESCALAR_POR_TECLADO', factor: 1.1 });
+      return;
+    }
+
+    if (e.key === '-' && !piezaSeleccionada.bloqueada) {
+      e.preventDefault();
+      dispatch({ tipo: 'ESCALAR_POR_TECLADO', factor: 0.9 });
       return;
     }
 
@@ -318,7 +344,9 @@ export function EditorApp() {
       <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_360px]">
         {/* Área del lienzo con soporte de teclado */}
         <section
+          ref={lienzoRef}
           aria-label="Lienzo del vision board"
+          aria-describedby="ayuda-lienzo"
           tabIndex={0}
           onKeyDown={manejarTecladoLienzo}
           className={`flex flex-col items-center rounded-2xl border bg-[var(--color-superficie-alt)] p-4 transition-colors sm:p-6 ${
@@ -336,13 +364,22 @@ export function EditorApp() {
             urlsImagenes={urlsImagenes}
             mostrarRelojGuia={tablero.mantenerZonaReloj}
             onSeleccionar={(id) => dispatch({ tipo: 'SELECCIONAR_PIEZA', id })}
-            onTransformar={(id, cambios) => dispatch({ tipo: 'ACTUALIZAR_PIEZA', id, cambios })}
+            onTransformar={(id, cambios, registrarHistorial) =>
+              dispatch(
+                registrarHistorial === undefined
+                  ? { tipo: 'ACTUALIZAR_PIEZA', id, cambios }
+                  : { tipo: 'ACTUALIZAR_PIEZA', id, cambios, registrarHistorial },
+              )
+            }
+            onConfirmarHistorial={(estadoPrevio) =>
+              dispatch({ tipo: 'CONFIRMAR_HISTORIAL', estadoPrevio })
+            }
           />
 
-          <p className="mt-3 text-center text-xs text-[var(--color-tinta-suave)]">
+          <p id="ayuda-lienzo" className="mt-3 text-center text-xs text-[var(--color-tinta-suave)]">
             {tablero.piezas.length === 0
               ? 'Añade fotos o frases desde el panel (o arrastra y pega fotos aquí).'
-              : 'Arrastra, pellizca para escalar/girar o usa las flechas del teclado con el lienzo enfocado.'}
+              : 'Arrastra, pellizca o usa teclado en el lienzo: flechas para mover, + y - para tamaño, Escape para soltar.'}
           </p>
         </section>
 
@@ -351,9 +388,9 @@ export function EditorApp() {
           aria-label="Herramientas del editor"
           className="flex flex-col gap-4 rounded-2xl border border-[var(--color-borde)] bg-[var(--color-superficie)] p-4 shadow-xs"
         >
-          {/* Pestañas */}
+          {/* Navegación de secciones del panel */}
           <div
-            role="tablist"
+            role="group"
             aria-label="Secciones del editor"
             className="grid grid-cols-3 gap-1 rounded-lg bg-[var(--color-superficie-alt)] p-1"
           >
@@ -366,11 +403,10 @@ export function EditorApp() {
             ).map(([id, etiqueta]) => (
               <button
                 key={id}
-                role="tab"
                 type="button"
-                aria-selected={pestana === id}
+                aria-pressed={pestana === id}
                 onClick={() => setPestana(id)}
-                className={`rounded-md px-2 py-1.5 text-sm font-medium transition-colors ${
+                className={`min-h-[38px] rounded-md px-2 py-1.5 text-sm font-medium transition-colors ${
                   pestana === id
                     ? 'bg-[var(--color-superficie)] text-[var(--color-tinta)] shadow-xs'
                     : 'text-[var(--color-tinta-suave)]'
@@ -661,14 +697,27 @@ export function EditorApp() {
                     id="editar-texto-activo"
                     type="text"
                     value={piezaSeleccionada.contenido}
+                    onFocus={() => {
+                      estadoPrevioTextoRef.current = tablero;
+                    }}
                     onChange={(e) =>
                       dispatch({
                         tipo: 'ACTUALIZAR_PIEZA',
                         id: piezaSeleccionada.id,
                         cambios: { contenido: e.target.value },
+                        registrarHistorial: false,
                       })
                     }
-                    className="mt-1 w-full rounded-md border border-[var(--color-borde)] bg-[var(--color-fondo)] px-2.5 py-1.5 text-sm"
+                    onBlur={() => {
+                      if (estadoPrevioTextoRef.current) {
+                        dispatch({
+                          tipo: 'CONFIRMAR_HISTORIAL',
+                          estadoPrevio: estadoPrevioTextoRef.current,
+                        });
+                        estadoPrevioTextoRef.current = null;
+                      }
+                    }}
+                    className="mt-1 w-full rounded-md border border-[var(--color-borde)] bg-[var(--color-fondo)] px-2.5 py-2 text-sm"
                   />
                 </div>
               )}
@@ -681,7 +730,7 @@ export function EditorApp() {
                     dispatch({ tipo: 'MOVER_POR_TECLADO', direccion: 'izquierda', rapido: false })
                   }
                   aria-label="Mover a la izquierda"
-                  className="rounded border border-[var(--color-borde)] py-1.5 text-xs disabled:opacity-40"
+                  className="min-h-[40px] rounded border border-[var(--color-borde)] py-1.5 text-sm disabled:opacity-40"
                 >
                   ←
                 </button>
@@ -692,7 +741,7 @@ export function EditorApp() {
                     dispatch({ tipo: 'MOVER_POR_TECLADO', direccion: 'arriba', rapido: false })
                   }
                   aria-label="Mover arriba"
-                  className="rounded border border-[var(--color-borde)] py-1.5 text-xs disabled:opacity-40"
+                  className="min-h-[40px] rounded border border-[var(--color-borde)] py-1.5 text-sm disabled:opacity-40"
                 >
                   ↑
                 </button>
@@ -703,7 +752,7 @@ export function EditorApp() {
                     dispatch({ tipo: 'MOVER_POR_TECLADO', direccion: 'abajo', rapido: false })
                   }
                   aria-label="Mover abajo"
-                  className="rounded border border-[var(--color-borde)] py-1.5 text-xs disabled:opacity-40"
+                  className="min-h-[40px] rounded border border-[var(--color-borde)] py-1.5 text-sm disabled:opacity-40"
                 >
                   ↓
                 </button>
@@ -714,7 +763,7 @@ export function EditorApp() {
                     dispatch({ tipo: 'MOVER_POR_TECLADO', direccion: 'derecha', rapido: false })
                   }
                   aria-label="Mover a la derecha"
-                  className="rounded border border-[var(--color-borde)] py-1.5 text-xs disabled:opacity-40"
+                  className="min-h-[40px] rounded border border-[var(--color-borde)] py-1.5 text-sm disabled:opacity-40"
                 >
                   →
                 </button>
@@ -724,8 +773,24 @@ export function EditorApp() {
                 <button
                   type="button"
                   disabled={piezaSeleccionada.bloqueada}
+                  onClick={() => dispatch({ tipo: 'ESCALAR_POR_TECLADO', factor: 0.9 })}
+                  className="min-h-[40px] rounded border border-[var(--color-borde)] py-1.5 text-xs disabled:opacity-40"
+                >
+                  Más pequeña (−)
+                </button>
+                <button
+                  type="button"
+                  disabled={piezaSeleccionada.bloqueada}
+                  onClick={() => dispatch({ tipo: 'ESCALAR_POR_TECLADO', factor: 1.1 })}
+                  className="min-h-[40px] rounded border border-[var(--color-borde)] py-1.5 text-xs disabled:opacity-40"
+                >
+                  Más grande (+)
+                </button>
+                <button
+                  type="button"
+                  disabled={piezaSeleccionada.bloqueada}
                   onClick={() => dispatch({ tipo: 'ROTAR_POR_TECLADO', deltaGrados: -5 })}
-                  className="rounded border border-[var(--color-borde)] py-1.5 text-xs disabled:opacity-40"
+                  className="min-h-[40px] rounded border border-[var(--color-borde)] py-1.5 text-xs disabled:opacity-40"
                 >
                   Rotar -5°
                 </button>
@@ -733,21 +798,21 @@ export function EditorApp() {
                   type="button"
                   disabled={piezaSeleccionada.bloqueada}
                   onClick={() => dispatch({ tipo: 'ROTAR_POR_TECLADO', deltaGrados: 5 })}
-                  className="rounded border border-[var(--color-borde)] py-1.5 text-xs disabled:opacity-40"
+                  className="min-h-[40px] rounded border border-[var(--color-borde)] py-1.5 text-xs disabled:opacity-40"
                 >
                   Rotar +5°
                 </button>
                 <button
                   type="button"
                   onClick={() => dispatch({ tipo: 'TRAER_AL_FRENTE', id: piezaSeleccionada.id })}
-                  className="rounded border border-[var(--color-borde)] py-1.5 text-xs"
+                  className="min-h-[40px] rounded border border-[var(--color-borde)] py-1.5 text-xs"
                 >
                   Traer al frente
                 </button>
                 <button
                   type="button"
                   onClick={() => dispatch({ tipo: 'ENVIAR_ATRAS', id: piezaSeleccionada.id })}
-                  className="rounded border border-[var(--color-borde)] py-1.5 text-xs"
+                  className="min-h-[40px] rounded border border-[var(--color-borde)] py-1.5 text-xs"
                 >
                   Enviar atrás
                 </button>
@@ -760,7 +825,7 @@ export function EditorApp() {
                       nuevoId: crearIdUnico('copia'),
                     })
                   }
-                  className="rounded border border-[var(--color-borde)] py-1.5 text-xs"
+                  className="min-h-[40px] rounded border border-[var(--color-borde)] py-1.5 text-xs"
                 >
                   Duplicar
                 </button>
@@ -770,8 +835,9 @@ export function EditorApp() {
                   onClick={() => {
                     dispatch({ tipo: 'ELIMINAR_PIEZA', id: piezaSeleccionada.id });
                     setAnuncio('Pieza eliminada.');
+                    lienzoRef.current?.focus();
                   }}
-                  className="rounded border border-[var(--color-acento)] py-1.5 text-xs text-[var(--color-acento)] disabled:opacity-40"
+                  className="min-h-[40px] rounded border border-[var(--color-acento)] py-1.5 text-xs text-[var(--color-acento)] disabled:opacity-40"
                 >
                   Eliminar
                 </button>
