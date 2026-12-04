@@ -42,62 +42,78 @@ function crearIdUnico(prefijo: string): string {
  * directamente la galería en un toque. En escritorio usa dos columnas.
  */
 export function EditorApp() {
-  const [estado, dispatch] = useReducer(reducerEditor, undefined, () => crearEstadoInicial());
+  // Inicialización síncrona desde localStorage para evitar parpadeo vacío o pérdida
+  // de ediciones si IndexedDB tarda o falla al cargar.
+  const [estado, dispatch] = useReducer(reducerEditor, undefined, () => {
+    const guardado = leerTableroLocal();
+    if (guardado) {
+      return {
+        pasado: [],
+        presente: guardado,
+        futuro: [],
+        seleccionId: null,
+      };
+    }
+    return crearEstadoInicial();
+  });
   const [seccionEscritorio, setSeccionEscritorio] = useState<SeccionPanel>('texto');
   const [panelMovilAbierto, setPanelMovilAbierto] = useState<SeccionPanel | null>(null);
   const [areaActiva, setAreaActiva] = useState<AreaVida>('viajes');
   const [textoNuevo, setTextoNuevo] = useState('');
   const [urlsImagenes, setUrlsImagenes] = useState<Record<string, string>>({});
   const [anuncio, setAnuncio] = useState('');
-  const [errorImagen, setErrorImagen] = useState<string | null>(null);
+  const [mensajeError, setMensajeError] = useState<string | null>(null);
   const [arrastrandoArchivo, setArrastrandoArchivo] = useState(false);
-  const [estadoGuardado, setEstadoGuardado] = useState<'cargando' | 'guardado' | 'error'>(
-    'cargando',
-  );
+  const [estadoGuardado, setEstadoGuardado] = useState<'listo' | 'guardado' | 'error'>('listo');
   const [confirmandoBorrado, setConfirmandoBorrado] = useState(false);
 
   const inputFotoRef = useRef<HTMLInputElement | null>(null);
   const inputProyectoRef = useRef<HTMLInputElement | null>(null);
+  const botonCancelarBorradoRef = useRef<HTMLButtonElement | null>(null);
   const lienzoRef = useRef<HTMLElement | null>(null);
   const estadoPrevioTextoRef = useRef<typeof tablero | null>(null);
-  const hidratadoRef = useRef(false);
+  const timerGuardadoRef = useRef<number | null>(null);
+  // Evita reescribir localStorage en el primer render y justo tras "Borrar todo".
+  const omitirProximoGuardadoRef = useRef(true);
   const urlsRef = useRef<Record<string, string>>({});
   urlsRef.current = urlsImagenes;
 
   useEffect(() => {
     return () => {
+      if (timerGuardadoRef.current !== null) {
+        window.clearTimeout(timerGuardadoRef.current);
+      }
       for (const url of Object.values(urlsRef.current)) {
         URL.revokeObjectURL(url);
       }
     };
   }, []);
 
-  // Hidratación inicial desde localStorage + IndexedDB y registro del Service Worker PWA.
+  const tablero = estado.presente;
+  const tableroInicialRef = useRef(tablero);
+
+  // Carga de Blobs desde IndexedDB y registro del Service Worker PWA.
   useEffect(() => {
     let cancelado = false;
 
-    async function hidratar() {
+    async function cargarImagenes() {
       try {
-        const tableroGuardado = leerTableroLocal();
         const urls = await cargarUrlsImagenesLocales();
         if (cancelado) {
           for (const url of Object.values(urls)) URL.revokeObjectURL(url);
           return;
         }
         setUrlsImagenes(urls);
-        if (tableroGuardado) {
-          dispatch({ tipo: 'CARGAR_TABLERO', tablero: tableroGuardado });
-          void limpiarImagenesHuerfanasLocales(tableroGuardado);
-        }
         setEstadoGuardado('guardado');
+        limpiarImagenesHuerfanasLocales(tableroInicialRef.current).catch(() => {
+          // Limpieza no crítica; ignoramos fallos transitorios de IDB.
+        });
       } catch {
         if (!cancelado) setEstadoGuardado('error');
-      } finally {
-        if (!cancelado) hidratadoRef.current = true;
       }
     }
 
-    void hidratar();
+    void cargarImagenes();
 
     if ('serviceWorker' in navigator) {
       navigator.serviceWorker.register('/sw.js').catch(() => {
@@ -110,17 +126,31 @@ export function EditorApp() {
     };
   }, []);
 
-  const tablero = estado.presente;
-
-  // Autoguardado con debounce en localStorage una vez completada la hidratación inicial.
+  // Autoguardado con debounce en localStorage solo ante ediciones reales del usuario.
   useEffect(() => {
-    if (!hidratadoRef.current) return;
-    const timer = window.setTimeout(() => {
+    if (omitirProximoGuardadoRef.current) {
+      omitirProximoGuardadoRef.current = false;
+      return;
+    }
+    timerGuardadoRef.current = window.setTimeout(() => {
+      timerGuardadoRef.current = null;
       const ok = guardarTableroLocal(tablero);
       setEstadoGuardado(ok ? 'guardado' : 'error');
     }, 400);
-    return () => window.clearTimeout(timer);
+
+    return () => {
+      if (timerGuardadoRef.current !== null) {
+        window.clearTimeout(timerGuardadoRef.current);
+        timerGuardadoRef.current = null;
+      }
+    };
   }, [tablero]);
+
+  useEffect(() => {
+    if (confirmandoBorrado) {
+      botonCancelarBorradoRef.current?.focus();
+    }
+  }, [confirmandoBorrado]);
   const formato = obtenerFormatoPorId(tablero.formatoId)!;
   const plantilla = obtenerPlantillaPorId(tablero.plantillaId)!;
   const paleta = obtenerPaletaPorId(tablero.paletaId)!;
@@ -132,7 +162,7 @@ export function EditorApp() {
 
   const importarArchivos = useCallback(
     async (archivos: FileList | readonly File[]) => {
-      setErrorImagen(null);
+      setMensajeError(null);
       const lista = Array.from(archivos);
       if (lista.length === 0) return;
 
@@ -143,12 +173,15 @@ export function EditorApp() {
         try {
           const imagenId = crearIdUnico('img');
           const procesada = await procesarArchivoImagenLocal(archivo, imagenId);
-          await guardarImagenLocal({
+          // Degrada a modo memoria si IndexedDB falla (nunca se bloquea la creación).
+          guardarImagenLocal({
             id: procesada.id,
             blob: procesada.blob,
             ancho: procesada.ancho,
             alto: procesada.alto,
             nombreBase: procesada.nombreBase,
+          }).catch(() => {
+            setEstadoGuardado('error');
           });
           setUrlsImagenes((prev) => ({ ...prev, [imagenId]: procesada.objectUrl }));
 
@@ -183,7 +216,7 @@ export function EditorApp() {
           dispatch({ tipo: 'ANADIR_PIEZA', pieza: nuevaPieza });
           importadas += 1;
         } catch (err) {
-          setErrorImagen(err instanceof Error ? err.message : 'No se pudo procesar la foto.');
+          setMensajeError(err instanceof Error ? err.message : 'No se pudo procesar la foto.');
         }
       }
 
@@ -325,7 +358,7 @@ export function EditorApp() {
   };
 
   const manejarExportarProyecto = async () => {
-    setErrorImagen(null);
+    setMensajeError(null);
     try {
       const blob = await exportarProyectoComoArchivo(tablero);
       const url = URL.createObjectURL(blob);
@@ -336,43 +369,50 @@ export function EditorApp() {
       window.setTimeout(() => URL.revokeObjectURL(url), 1000);
       setAnuncio('Copia del proyecto descargada en tu dispositivo.');
     } catch (err) {
-      setErrorImagen(err instanceof Error ? err.message : 'No se pudo guardar la copia.');
+      setMensajeError(err instanceof Error ? err.message : 'No se pudo guardar la copia.');
     }
   };
 
   const manejarImportarProyecto = async (archivo: File) => {
-    setErrorImagen(null);
+    setMensajeError(null);
     try {
       const { tablero: restaurado, urlsImagenes: nuevasUrls } =
         await importarProyectoDesdeArchivo(archivo);
       for (const url of Object.values(urlsRef.current)) {
         URL.revokeObjectURL(url);
       }
+      omitirProximoGuardadoRef.current = true;
       setUrlsImagenes(nuevasUrls);
       dispatch({ tipo: 'CARGAR_TABLERO', tablero: restaurado });
       setEstadoGuardado('guardado');
       setPanelMovilAbierto(null);
       setAnuncio('Proyecto importado correctamente en local.');
     } catch (err) {
-      setErrorImagen(err instanceof Error ? err.message : 'No se pudo abrir el archivo.');
+      setMensajeError(err instanceof Error ? err.message : 'No se pudo abrir el archivo.');
     }
   };
 
   const manejarBorrarTodo = async () => {
-    setErrorImagen(null);
+    setMensajeError(null);
+    if (timerGuardadoRef.current !== null) {
+      window.clearTimeout(timerGuardadoRef.current);
+      timerGuardadoRef.current = null;
+    }
     try {
       await borrarTodosLosDatosLocales();
       for (const url of Object.values(urlsRef.current)) {
         URL.revokeObjectURL(url);
       }
+      omitirProximoGuardadoRef.current = true;
       setUrlsImagenes({});
       dispatch({ tipo: 'REINICIAR_TABLERO' });
       setConfirmandoBorrado(false);
       setPanelMovilAbierto(null);
-      setEstadoGuardado('guardado');
+      setEstadoGuardado('listo');
       setAnuncio('Todos los datos locales han sido borrados.');
+      lienzoRef.current?.focus();
     } catch {
-      setErrorImagen('No se pudieron borrar los datos locales.');
+      setMensajeError('No se pudieron borrar los datos locales.');
     }
   };
 
@@ -574,6 +614,7 @@ export function EditorApp() {
                 </p>
                 <div className="grid grid-cols-2 gap-2">
                   <button
+                    ref={botonCancelarBorradoRef}
                     type="button"
                     onClick={() => setConfirmandoBorrado(false)}
                     className="min-h-[36px] rounded-md border border-[var(--color-borde)] bg-[var(--color-superficie)] px-2 text-xs"
@@ -950,6 +991,8 @@ export function EditorApp() {
         type="file"
         accept="image/jpeg,image/png,image/webp,image/avif"
         multiple
+        tabIndex={-1}
+        aria-hidden="true"
         className="sr-only"
         onChange={(e) => {
           if (e.target.files) {
@@ -962,6 +1005,8 @@ export function EditorApp() {
         ref={inputProyectoRef}
         type="file"
         accept=".visionboard.json,application/json"
+        tabIndex={-1}
+        aria-hidden="true"
         className="sr-only"
         onChange={(e) => {
           const archivo = e.target.files?.[0];
@@ -1037,12 +1082,13 @@ export function EditorApp() {
         </div>
       </header>
 
-      {errorImagen && (
+      {(mensajeError || estadoGuardado === 'error') && (
         <div
           role="alert"
           className="shrink-0 border-b border-[var(--color-acento)] bg-[var(--color-superficie)] px-3 py-2 text-xs text-[var(--color-acento)] lg:rounded-lg lg:border lg:px-4 lg:text-sm"
         >
-          {errorImagen}
+          {mensajeError ??
+            'No se pudo guardar automáticamente en este navegador (modo privado o sin espacio). Puedes descargar una copia en Datos.'}
         </div>
       )}
 

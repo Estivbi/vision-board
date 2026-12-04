@@ -57,7 +57,7 @@ self.addEventListener('fetch', (event) => {
     event.respondWith(
       fetch(request)
         .then((respuesta) => {
-          if (respuesta.ok) {
+          if (respuesta.ok && !respuesta.redirected) {
             const copia = respuesta.clone();
             caches.open(CACHE_NAME).then((cache) => cache.put(request, copia));
           }

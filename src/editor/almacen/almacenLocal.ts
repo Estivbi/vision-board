@@ -45,6 +45,10 @@ function obtenerDb(): Promise<IDBPDatabase<EsquemaVisionBoardDB>> {
           db.createObjectStore(STORE_IMAGENES, { keyPath: 'id' });
         }
       },
+    }).catch((err) => {
+      // No cachear una promesa rechazada para permitir reintentos si el error fue transitorio.
+      promesaDb = null;
+      throw err;
     });
   }
   return promesaDb;
@@ -117,7 +121,7 @@ function blobADataUrl(blob: Blob): Promise<string> {
   });
 }
 
-function dataUrlABlob(dataUrl: string): Blob {
+export function dataUrlABlob(dataUrl: string): Blob {
   const [cabecera, base64] = dataUrl.split(',');
   if (!cabecera || !base64) {
     throw new Error('Imagen incrustada inválida en el archivo de proyecto.');
@@ -126,7 +130,14 @@ function dataUrlABlob(dataUrl: string): Blob {
   if (!matchMime?.[1]) {
     throw new Error('Tipo de imagen no admitido en el archivo de proyecto.');
   }
-  const binario = atob(base64.replace(/\s+/g, ''));
+
+  let binario: string;
+  try {
+    binario = atob(base64.replace(/\s+/g, ''));
+  } catch {
+    throw new Error('El archivo de proyecto contiene una imagen base64 dañada.');
+  }
+
   const bytes = new Uint8Array(binario.length);
   for (let i = 0; i < binario.length; i++) {
     bytes[i] = binario.charCodeAt(i);
@@ -157,12 +168,17 @@ export async function exportarProyectoComoArchivo(tablero: Tablero): Promise<Blo
   }
 
   const contenido = serializarArchivoProyecto(tablero, imagenesBase64);
+  if (contenido.length > MAX_BYTES_ARCHIVO_PROYECTO) {
+    throw new Error('La copia supera el límite portátil de 25 MB. Reduce el número de fotos.');
+  }
   return new Blob([contenido], { type: 'application/json' });
 }
 
 /**
- * Valida e importa un archivo `.visionboard.json`, persiste sus imágenes en
- * IndexedDB y guarda el tablero restaurado en localStorage.
+ * Valida e importa un archivo `.visionboard.json` de forma atómica:
+ * 1. Decodifica todos los Blobs antes de tocar IndexedDB.
+ * 2. Reemplaza el store completo en una sola transacción (rollback automático ante fallo).
+ * 3. Crea los ObjectURLs únicamente tras confirmar la transacción.
  */
 export async function importarProyectoDesdeArchivo(
   archivo: File,
@@ -174,22 +190,32 @@ export async function importarProyectoDesdeArchivo(
   const texto = await archivo.text();
   const proyecto = parsearArchivoProyecto(texto);
 
-  const db = await obtenerDb();
-  await db.clear(STORE_IMAGENES);
-
-  const urlsImagenes: Record<string, string> = {};
-  for (const [id, dataUrl] of Object.entries(proyecto.imagenes)) {
-    const blob = dataUrlABlob(dataUrl);
-    await db.put(STORE_IMAGENES, {
+  // Paso 1: decodificar todos los blobs en memoria antes de modificar el almacén local.
+  const registrosPreparados: RegistroImagenDB[] = Object.entries(proyecto.imagenes).map(
+    ([id, dataUrl]) => ({
       id,
-      blob,
+      blob: dataUrlABlob(dataUrl),
       ancho: 0,
       alto: 0,
       nombreBase: id,
-    });
-    urlsImagenes[id] = URL.createObjectURL(blob);
+    }),
+  );
+
+  // Paso 2: reemplazo atómico en una única transacción readwrite de IndexedDB.
+  const db = await obtenerDb();
+  const tx = db.transaction(STORE_IMAGENES, 'readwrite');
+  await tx.store.clear();
+  for (const registro of registrosPreparados) {
+    await tx.store.put(registro);
+  }
+  await tx.done;
+
+  // Paso 3: persistir tablero y crear ObjectURLs solo cuando IDB ya está confirmado.
+  guardarTableroLocal(proyecto.tablero);
+  const urlsImagenes: Record<string, string> = {};
+  for (const registro of registrosPreparados) {
+    urlsImagenes[registro.id] = URL.createObjectURL(registro.blob);
   }
 
-  guardarTableroLocal(proyecto.tablero);
   return { tablero: proyecto.tablero, urlsImagenes };
 }

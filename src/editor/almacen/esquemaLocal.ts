@@ -228,12 +228,22 @@ export function parsearArchivoProyecto(textoJson: string): ArchivoProyecto {
     throw new Error('El archivo de proyecto no incluye el mapa de imágenes.');
   }
 
-  const imagenesSeguras: Record<string, string> = {};
+  const imagenesSeguras: Record<string, string> = Object.create(null) as Record<string, string>;
   for (const [id, valor] of Object.entries(datos.imagenes)) {
     if (typeof valor !== 'string' || !DATA_URL_RASTER_RE.test(valor)) {
       throw new Error('El archivo incluye una imagen con formato no admitido o inseguro.');
     }
     imagenesSeguras[id] = valor;
+  }
+
+  // Integridad referencial: toda imagen referenciada por el tablero debe venir en el archivo.
+  for (const pieza of tablero.piezas) {
+    if (pieza.tipo === 'imagen' && !(pieza.imagenId in imagenesSeguras)) {
+      throw new Error('El archivo de proyecto está incompleto: falta una imagen referenciada.');
+    }
+  }
+  if (tablero.fondo.tipo === 'imagen' && !(tablero.fondo.imagenId in imagenesSeguras)) {
+    throw new Error('El archivo de proyecto está incompleto: falta la imagen de fondo.');
   }
 
   return {

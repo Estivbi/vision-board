@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { crearEstadoInicial } from '../lienzo/estadoEditor';
 import type { Tablero } from '../composicion/tipos';
+import { dataUrlABlob } from './almacenLocal';
 import {
   calcularImagenesHuerfanas,
   parsearArchivoProyecto,
@@ -66,14 +67,14 @@ describe('esquemaLocal · validación y migración de tablero', () => {
     expect(validarYMigrarTablero({ ...base, piezas: 'no-es-array' })).toBeNull();
   });
 
-  it('descarta piezas con geometría inválida (NaN o dimensiones <= 0)', () => {
+  it('descarta piezas con geometría inválida (null tras JSON o dimensiones <= 0)', () => {
     const base = crearTableroConPiezas();
     const conPiezaRota = {
       ...base,
       piezas: [
         base.piezas[0],
         { ...base.piezas[1], ancho: -50 },
-        { ...base.piezas[1], id: 'nan-1', x: Number.NaN },
+        { ...base.piezas[1], id: 'null-1', x: null },
       ],
     };
     const validado = validarYMigrarTablero(conPiezaRota);
@@ -119,6 +120,22 @@ describe('esquemaLocal · archivo portátil .visionboard.json', () => {
       },
     });
     expect(() => parsearArchivoProyecto(conUrlExterna)).toThrow(/formato no admitido/i);
+
+    // Integridad referencial: si falta una imagen referenciada, rechaza el archivo.
+    const incompleto = JSON.stringify({
+      tipo: 'vision-board-proyecto',
+      versionEsquema: 1,
+      exportadoEn: new Date().toISOString(),
+      tablero,
+      imagenes: {},
+    });
+    expect(() => parsearArchivoProyecto(incompleto)).toThrow(/falta una imagen/i);
+  });
+
+  it('lanza error legible en español cuando el base64 de una imagen está dañado', () => {
+    expect(() => dataUrlABlob('data:image/jpeg;base64,!!!no-es-base64!!!')).toThrow(
+      /base64 dañada/i,
+    );
   });
 });
 
