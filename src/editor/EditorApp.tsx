@@ -1,14 +1,1013 @@
+import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
+import { encontrarHuecoLibre } from './composicion/autoComposicion';
+import {
+  AREAS_VIDA,
+  FRASES_POR_AREA,
+  obtenerPaletaPorId,
+  obtenerPlantillaPorId,
+  PLANTILLAS_APROBADAS,
+} from './composicion/plantillas';
+import type { AreaVida, Pieza } from './composicion/tipos';
+import { obtenerFormatoPorId } from './exportacion/formatos';
+import { calcularZonaSegura } from './exportacion/zonaSegura';
+import { crearEstadoInicial, reducerEditor } from './lienzo/estadoEditor';
+import { LienzoKonva } from './lienzo/LienzoKonva';
+import { procesarArchivoImagenLocal } from './lienzo/procesarImagen';
+
+type SeccionPanel = 'texto' | 'estilo' | 'capas';
+
+function crearIdUnico(prefijo: string): string {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return `${prefijo}-${crypto.randomUUID().slice(0, 8)}`;
+  }
+  return `${prefijo}-${Date.now()}-${Math.floor(Math.random() * 1000)}`;
+}
+
 /**
- * Punto de entrada de la isla React del editor (/crear).
- * En el Hito 0 actúa como marcador mínimo para verificar el aislamiento de bundle
- * y la compilación estricta de TypeScript antes de diseñar los tokens (Hito 0b)
- * y construir la lógica pura (Hito 1).
+ * Isla React principal del editor (/crear).
+ *
+ * En móvil ocupa exactamente 100dvh sin scroll de página: el lienzo permanece
+ * siempre visible arriba y se reescala al abrir el panel compacto inferior
+ * (Texto, Estilo, Capas o propiedades de pieza), mientras que "+ Foto" abre
+ * directamente la galería en un toque. En escritorio usa dos columnas.
  */
 export function EditorApp() {
+  const [estado, dispatch] = useReducer(reducerEditor, undefined, () => crearEstadoInicial());
+  const [seccionEscritorio, setSeccionEscritorio] = useState<SeccionPanel>('texto');
+  const [panelMovilAbierto, setPanelMovilAbierto] = useState<SeccionPanel | null>(null);
+  const [areaActiva, setAreaActiva] = useState<AreaVida>('viajes');
+  const [textoNuevo, setTextoNuevo] = useState('');
+  const [urlsImagenes, setUrlsImagenes] = useState<Record<string, string>>({});
+  const [anuncio, setAnuncio] = useState('');
+  const [errorImagen, setErrorImagen] = useState<string | null>(null);
+  const [arrastrandoArchivo, setArrastrandoArchivo] = useState(false);
+
+  const inputFotoRef = useRef<HTMLInputElement | null>(null);
+  const lienzoRef = useRef<HTMLElement | null>(null);
+  const estadoPrevioTextoRef = useRef<typeof tablero | null>(null);
+  const urlsRef = useRef<Record<string, string>>({});
+  urlsRef.current = urlsImagenes;
+
+  useEffect(() => {
+    return () => {
+      for (const url of Object.values(urlsRef.current)) {
+        URL.revokeObjectURL(url);
+      }
+    };
+  }, []);
+
+  const tablero = estado.presente;
+  const formato = obtenerFormatoPorId(tablero.formatoId)!;
+  const plantilla = obtenerPlantillaPorId(tablero.plantillaId)!;
+  const paleta = obtenerPaletaPorId(tablero.paletaId)!;
+  const piezaSeleccionada = tablero.piezas.find((p) => p.id === estado.seleccionId) ?? null;
+
+  const { areaUtil } = calcularZonaSegura(formato, {
+    mantenerZonaReloj: tablero.mantenerZonaReloj,
+  });
+
+  const importarArchivos = useCallback(
+    async (archivos: FileList | readonly File[]) => {
+      setErrorImagen(null);
+      const lista = Array.from(archivos);
+      if (lista.length === 0) return;
+
+      let importadas = 0;
+      const piezasAcumuladas: Pieza[] = [...tablero.piezas];
+
+      for (const archivo of lista) {
+        try {
+          const imagenId = crearIdUnico('img');
+          const procesada = await procesarArchivoImagenLocal(archivo, imagenId);
+          setUrlsImagenes((prev) => ({ ...prev, [imagenId]: procesada.objectUrl }));
+
+          const anchoBase = Math.round(areaUtil.ancho * 0.47);
+          const altoBase = Math.round(
+            anchoBase * Math.min(1.4, Math.max(0.65, procesada.alto / procesada.ancho)),
+          );
+          const hueco = encontrarHuecoLibre(
+            piezasAcumuladas,
+            { ancho: anchoBase, alto: altoBase },
+            formato,
+            plantilla,
+            { mantenerZonaReloj: tablero.mantenerZonaReloj },
+          );
+
+          const nuevaPieza: Pieza = {
+            id: crearIdUnico('pieza'),
+            tipo: 'imagen',
+            imagenId,
+            textoAlternativo: procesada.nombreBase,
+            ajuste: 'cubrir',
+            pie: procesada.nombreBase.slice(0, 24),
+            x: hueco.x,
+            y: hueco.y,
+            ancho: hueco.ancho,
+            alto: hueco.alto,
+            rotacion: hueco.rotacion,
+            bloqueada: false,
+          };
+
+          piezasAcumuladas.push(nuevaPieza);
+          dispatch({ tipo: 'ANADIR_PIEZA', pieza: nuevaPieza });
+          importadas += 1;
+        } catch (err) {
+          setErrorImagen(err instanceof Error ? err.message : 'No se pudo procesar la foto.');
+        }
+      }
+
+      if (importadas > 0) {
+        setPanelMovilAbierto(null);
+        setAnuncio(
+          importadas === 1
+            ? 'Foto añadida al tablero en local.'
+            : `${importadas} fotos añadidas al tablero en local.`,
+        );
+      }
+    },
+    [areaUtil.ancho, formato, plantilla, tablero.mantenerZonaReloj, tablero.piezas],
+  );
+
+  useEffect(() => {
+    const manejarPaste = (e: ClipboardEvent) => {
+      const items = e.clipboardData?.files;
+      if (items && items.length > 0) {
+        void importarArchivos(items);
+      }
+    };
+
+    const manejarTecladoGlobal = (e: KeyboardEvent) => {
+      const objetivo = e.target as HTMLElement | null;
+      const estaEnCampo =
+        objetivo?.tagName === 'INPUT' ||
+        objetivo?.tagName === 'TEXTAREA' ||
+        objetivo?.isContentEditable;
+
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z') {
+        if (estaEnCampo) return;
+        e.preventDefault();
+        if (e.shiftKey) {
+          dispatch({ tipo: 'REHACER' });
+          setAnuncio('Cambio rehecho.');
+        } else {
+          dispatch({ tipo: 'DESHACER' });
+          setAnuncio('Cambio deshecho.');
+        }
+        return;
+      }
+
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'y') {
+        if (estaEnCampo) return;
+        e.preventDefault();
+        dispatch({ tipo: 'REHACER' });
+        setAnuncio('Cambio rehecho.');
+      }
+    };
+
+    window.addEventListener('paste', manejarPaste);
+    window.addEventListener('keydown', manejarTecladoGlobal);
+    return () => {
+      window.removeEventListener('paste', manejarPaste);
+      window.removeEventListener('keydown', manejarTecladoGlobal);
+    };
+  }, [importarArchivos]);
+
+  const anadirTexto = (contenido: string, variante: 'titulo' | 'cita' | 'etiqueta' = 'cita') => {
+    const limpio = contenido.trim();
+    if (!limpio) return;
+    const ancho = Math.round(areaUtil.ancho * 0.78);
+    const alto = variante === 'titulo' ? 150 : 130;
+    const hueco = encontrarHuecoLibre(tablero.piezas, { ancho, alto }, formato, plantilla, {
+      mantenerZonaReloj: tablero.mantenerZonaReloj,
+    });
+    dispatch({
+      tipo: 'ANADIR_PIEZA',
+      pieza: {
+        id: crearIdUnico('texto'),
+        tipo: 'texto',
+        contenido: limpio,
+        variante,
+        x: hueco.x,
+        y: hueco.y,
+        ancho: hueco.ancho,
+        alto: hueco.alto,
+        rotacion: 0,
+        bloqueada: false,
+      },
+    });
+    setTextoNuevo('');
+    setAnuncio(`Texto añadido: ${limpio}`);
+  };
+
+  const manejarTecladoLienzo = (e: React.KeyboardEvent<HTMLElement>) => {
+    if (e.key === 'Escape') {
+      dispatch({ tipo: 'SELECCIONAR_PIEZA', id: null });
+      return;
+    }
+    if (!piezaSeleccionada) return;
+    const mapaFlechas = {
+      ArrowUp: 'arriba',
+      ArrowDown: 'abajo',
+      ArrowLeft: 'izquierda',
+      ArrowRight: 'derecha',
+    } as const;
+
+    if (e.key in mapaFlechas) {
+      e.preventDefault();
+      dispatch({
+        tipo: 'MOVER_POR_TECLADO',
+        direccion: mapaFlechas[e.key as keyof typeof mapaFlechas],
+        rapido: e.shiftKey,
+      });
+      return;
+    }
+
+    if ((e.key === '+' || e.key === '=') && !piezaSeleccionada.bloqueada) {
+      e.preventDefault();
+      dispatch({ tipo: 'ESCALAR_POR_TECLADO', factor: 1.1 });
+      return;
+    }
+
+    if (e.key === '-' && !piezaSeleccionada.bloqueada) {
+      e.preventDefault();
+      dispatch({ tipo: 'ESCALAR_POR_TECLADO', factor: 0.9 });
+      return;
+    }
+
+    if ((e.key === 'Delete' || e.key === 'Backspace') && !piezaSeleccionada.bloqueada) {
+      e.preventDefault();
+      dispatch({ tipo: 'ELIMINAR_PIEZA', id: piezaSeleccionada.id });
+      setAnuncio('Pieza eliminada.');
+    }
+  };
+
+  const etiquetaPieza = (pieza: Pieza, indice: number) => {
+    if (pieza.tipo === 'imagen') return `Foto ${indice + 1} · ${pieza.textoAlternativo}`;
+    if (pieza.tipo === 'texto') return `Texto · ${pieza.contenido.slice(0, 24)}`;
+    return `Forma · ${pieza.forma}`;
+  };
+
+  const alternarPanelMovil = (seccion: SeccionPanel) => {
+    setPanelMovilAbierto((actual) => (actual === seccion ? null : seccion));
+    setSeccionEscritorio(seccion);
+  };
+
+  const renderContenidoSeccion = (seccion: SeccionPanel, esMovil: boolean) => {
+    if (seccion === 'texto') {
+      return (
+        <div className="flex flex-col gap-3">
+          <form
+            className="flex gap-2"
+            onSubmit={(e) => {
+              e.preventDefault();
+              anadirTexto(textoNuevo, 'cita');
+            }}
+          >
+            <label htmlFor={esMovil ? 'nuevo-texto-movil' : 'nuevo-texto'} className="sr-only">
+              Escribe una meta o frase
+            </label>
+            <input
+              id={esMovil ? 'nuevo-texto-movil' : 'nuevo-texto'}
+              type="text"
+              value={textoNuevo}
+              onChange={(e) => setTextoNuevo(e.target.value)}
+              placeholder="Ej. Correr 3 mañanas"
+              className="min-w-0 flex-1 rounded-md border border-[var(--color-borde)] bg-[var(--color-fondo)] px-3 py-2 text-sm"
+            />
+            <button
+              type="submit"
+              className="rounded-md bg-[var(--color-acento)] px-3 py-2 text-sm font-medium text-white"
+            >
+              Añadir
+            </button>
+          </form>
+
+          <div>
+            <div className="flex items-center justify-between gap-2">
+              <label
+                htmlFor={esMovil ? 'selector-area-movil' : 'selector-area'}
+                className="text-xs text-[var(--color-tinta-suave)]"
+              >
+                Frases sugeridas
+              </label>
+              <select
+                id={esMovil ? 'selector-area-movil' : 'selector-area'}
+                value={areaActiva}
+                onChange={(e) => setAreaActiva(e.target.value as AreaVida)}
+                className="rounded-md border border-[var(--color-borde)] bg-[var(--color-fondo)] px-2 py-1 text-xs"
+              >
+                {AREAS_VIDA.map((area) => (
+                  <option key={area.id} value={area.id}>
+                    {area.nombre}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <ul className="mt-2 flex flex-col gap-1.5">
+              {FRASES_POR_AREA[areaActiva].map((frase) => (
+                <li key={frase}>
+                  <button
+                    type="button"
+                    onClick={() => anadirTexto(frase, 'cita')}
+                    className="w-full rounded-md border border-[var(--color-borde)] bg-[var(--color-fondo)] px-2.5 py-2 text-left text-xs hover:bg-[var(--color-superficie-alt)]"
+                  >
+                    + {frase}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </div>
+      );
+    }
+
+    if (seccion === 'estilo') {
+      return (
+        <div className="flex flex-col gap-4">
+          <div className={esMovil ? 'grid grid-cols-3 gap-2' : 'flex flex-col gap-2'}>
+            {PLANTILLAS_APROBADAS.map((item) => {
+              const activa = item.id === tablero.plantillaId;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  aria-pressed={activa}
+                  onClick={() => {
+                    dispatch({ tipo: 'CAMBIAR_PLANTILLA', plantillaId: item.id });
+                    setAnuncio(`Plantilla cambiada a ${item.nombre}.`);
+                  }}
+                  className={`rounded-lg border px-2.5 py-2 text-left transition-colors ${
+                    activa
+                      ? 'border-[var(--color-acento)] bg-[var(--color-superficie-alt)]'
+                      : 'border-[var(--color-borde)] bg-[var(--color-fondo)]'
+                  }`}
+                >
+                  <div className="text-xs font-medium sm:text-sm">{item.nombre}</div>
+                  {!esMovil && (
+                    <div className="mt-0.5 text-xs text-[var(--color-tinta-suave)]">
+                      {item.descripcion}
+                    </div>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="grid grid-cols-2 gap-2">
+            <button
+              type="button"
+              onClick={() =>
+                dispatch({
+                  tipo: 'CAMBIAR_FONDO',
+                  fondo: { tipo: 'color', color: paleta.fondo },
+                })
+              }
+              className="rounded-md border border-[var(--color-borde)] bg-[var(--color-fondo)] px-2.5 py-2 text-xs"
+            >
+              Fondo liso
+            </button>
+            <button
+              type="button"
+              onClick={() =>
+                dispatch({
+                  tipo: 'CAMBIAR_FONDO',
+                  fondo: {
+                    tipo: 'degradado',
+                    desde: paleta.fondo,
+                    hasta: paleta.borde,
+                    angulo: 180,
+                  },
+                })
+              }
+              className="rounded-md border border-[var(--color-borde)] bg-[var(--color-fondo)] px-2.5 py-2 text-xs"
+            >
+              Degradado suave
+            </button>
+          </div>
+
+          <div className="flex flex-col gap-2 border-t border-[var(--color-borde)] pt-3">
+            <label className="flex items-center justify-between gap-3 text-xs sm:text-sm">
+              <span>Zona del reloj despejada</span>
+              <input
+                type="checkbox"
+                checked={tablero.mantenerZonaReloj}
+                onChange={() => dispatch({ tipo: 'ALTERNAR_ZONA_RELOJ' })}
+                className="h-4 w-4 accent-[var(--color-acento)]"
+              />
+            </label>
+            <label className="flex items-center justify-between gap-3 text-xs sm:text-sm">
+              <span>Armonizar color de fotos</span>
+              <input
+                type="checkbox"
+                checked={tablero.armonizarColor}
+                onChange={() => dispatch({ tipo: 'ALTERNAR_ARMONIZACION' })}
+                className="h-4 w-4 accent-[var(--color-acento)]"
+              />
+            </label>
+          </div>
+        </div>
+      );
+    }
+
+    return (
+      <div className="flex flex-col gap-2">
+        {tablero.piezas.length === 0 ? (
+          <p className="text-xs text-[var(--color-tinta-suave)] sm:text-sm">
+            Aún no hay piezas. Pulsa <strong>+ Foto</strong> o <strong>+ Texto</strong> para
+            empezar.
+          </p>
+        ) : (
+          <ul className="flex flex-col gap-1.5">
+            {[...tablero.piezas].reverse().map((pieza, indiceInvertido) => {
+              const indiceReal = tablero.piezas.length - 1 - indiceInvertido;
+              const seleccionada = pieza.id === estado.seleccionId;
+              return (
+                <li key={pieza.id}>
+                  <button
+                    type="button"
+                    onClick={() => dispatch({ tipo: 'SELECCIONAR_PIEZA', id: pieza.id })}
+                    aria-pressed={seleccionada}
+                    className={`flex w-full items-center justify-between rounded-md border px-3 py-2 text-left text-xs ${
+                      seleccionada
+                        ? 'border-[var(--color-acento)] bg-[var(--color-superficie-alt)] font-medium'
+                        : 'border-[var(--color-borde)] bg-[var(--color-fondo)]'
+                    }`}
+                  >
+                    <span className="truncate">{etiquetaPieza(pieza, indiceReal)}</span>
+                    {pieza.bloqueada && (
+                      <span className="ml-2 shrink-0 text-[10px] uppercase">Bloqueada</span>
+                    )}
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </div>
+    );
+  };
+
+  const renderControlesPieza = (compacto: boolean) => {
+    if (!piezaSeleccionada) return null;
+
+    if (compacto) {
+      return (
+        <div className="flex flex-col gap-2 border-t border-[var(--color-borde)] bg-[var(--color-superficie)] px-3 py-2">
+          {piezaSeleccionada.tipo === 'texto' && !piezaSeleccionada.bloqueada && (
+            <input
+              aria-label="Editar texto seleccionado"
+              type="text"
+              value={piezaSeleccionada.contenido}
+              onFocus={() => {
+                estadoPrevioTextoRef.current = tablero;
+              }}
+              onChange={(e) =>
+                dispatch({
+                  tipo: 'ACTUALIZAR_PIEZA',
+                  id: piezaSeleccionada.id,
+                  cambios: { contenido: e.target.value },
+                  registrarHistorial: false,
+                })
+              }
+              onBlur={() => {
+                if (estadoPrevioTextoRef.current) {
+                  dispatch({
+                    tipo: 'CONFIRMAR_HISTORIAL',
+                    estadoPrevio: estadoPrevioTextoRef.current,
+                  });
+                  estadoPrevioTextoRef.current = null;
+                }
+              }}
+              className="w-full rounded-md border border-[var(--color-borde)] bg-[var(--color-fondo)] px-2.5 py-1.5 text-xs"
+            />
+          )}
+
+          <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5">
+            <button
+              type="button"
+              disabled={piezaSeleccionada.bloqueada}
+              onClick={() => dispatch({ tipo: 'ESCALAR_POR_TECLADO', factor: 0.9 })}
+              className="min-h-[36px] shrink-0 rounded-md border border-[var(--color-borde)] px-2.5 text-xs disabled:opacity-40"
+            >
+              − Tam
+            </button>
+            <button
+              type="button"
+              disabled={piezaSeleccionada.bloqueada}
+              onClick={() => dispatch({ tipo: 'ESCALAR_POR_TECLADO', factor: 1.1 })}
+              className="min-h-[36px] shrink-0 rounded-md border border-[var(--color-borde)] px-2.5 text-xs disabled:opacity-40"
+            >
+              + Tam
+            </button>
+            <button
+              type="button"
+              disabled={piezaSeleccionada.bloqueada}
+              onClick={() => dispatch({ tipo: 'ROTAR_POR_TECLADO', deltaGrados: -5 })}
+              className="min-h-[36px] shrink-0 rounded-md border border-[var(--color-borde)] px-2.5 text-xs disabled:opacity-40"
+            >
+              ↺ -5°
+            </button>
+            <button
+              type="button"
+              disabled={piezaSeleccionada.bloqueada}
+              onClick={() => dispatch({ tipo: 'ROTAR_POR_TECLADO', deltaGrados: 5 })}
+              className="min-h-[36px] shrink-0 rounded-md border border-[var(--color-borde)] px-2.5 text-xs disabled:opacity-40"
+            >
+              ↻ +5°
+            </button>
+            <button
+              type="button"
+              onClick={() => dispatch({ tipo: 'TRAER_AL_FRENTE', id: piezaSeleccionada.id })}
+              className="min-h-[36px] shrink-0 rounded-md border border-[var(--color-borde)] px-2.5 text-xs"
+            >
+              Al frente
+            </button>
+            <button
+              type="button"
+              onClick={() => dispatch({ tipo: 'ENVIAR_ATRAS', id: piezaSeleccionada.id })}
+              className="min-h-[36px] shrink-0 rounded-md border border-[var(--color-borde)] px-2.5 text-xs"
+            >
+              Atrás
+            </button>
+            <button
+              type="button"
+              onClick={() => dispatch({ tipo: 'ALTERNAR_BLOQUEO', id: piezaSeleccionada.id })}
+              className="min-h-[36px] shrink-0 rounded-md border border-[var(--color-borde)] px-2.5 text-xs"
+            >
+              {piezaSeleccionada.bloqueada ? 'Desbloquear' : 'Bloquear'}
+            </button>
+            <button
+              type="button"
+              onClick={() =>
+                dispatch({
+                  tipo: 'DUPLICAR_PIEZA',
+                  id: piezaSeleccionada.id,
+                  nuevoId: crearIdUnico('copia'),
+                })
+              }
+              className="min-h-[36px] shrink-0 rounded-md border border-[var(--color-borde)] px-2.5 text-xs"
+            >
+              Duplicar
+            </button>
+            <button
+              type="button"
+              disabled={piezaSeleccionada.bloqueada}
+              onClick={() => {
+                dispatch({ tipo: 'ELIMINAR_PIEZA', id: piezaSeleccionada.id });
+                setAnuncio('Pieza eliminada.');
+                lienzoRef.current?.focus();
+              }}
+              className="min-h-[36px] shrink-0 rounded-md border border-[var(--color-acento)] px-2.5 text-xs text-[var(--color-acento)] disabled:opacity-40"
+            >
+              Eliminar
+            </button>
+          </div>
+        </div>
+      );
+    }
+
+    return (
+      <div className="flex flex-col gap-3 border-t border-[var(--color-borde)] pt-4">
+        <div className="flex items-center justify-between">
+          <h2 className="text-xs font-medium tracking-wider text-[var(--color-tinta-suave)] uppercase">
+            Pieza seleccionada
+          </h2>
+          <button
+            type="button"
+            onClick={() => dispatch({ tipo: 'ALTERNAR_BLOQUEO', id: piezaSeleccionada.id })}
+            className="rounded border border-[var(--color-borde)] px-2 py-1 text-xs"
+          >
+            {piezaSeleccionada.bloqueada ? 'Desbloquear' : 'Bloquear'}
+          </button>
+        </div>
+
+        {piezaSeleccionada.tipo === 'texto' && !piezaSeleccionada.bloqueada && (
+          <div>
+            <label
+              htmlFor="editar-texto-activo"
+              className="block text-xs text-[var(--color-tinta-suave)]"
+            >
+              Texto
+            </label>
+            <input
+              id="editar-texto-activo"
+              type="text"
+              value={piezaSeleccionada.contenido}
+              onFocus={() => {
+                estadoPrevioTextoRef.current = tablero;
+              }}
+              onChange={(e) =>
+                dispatch({
+                  tipo: 'ACTUALIZAR_PIEZA',
+                  id: piezaSeleccionada.id,
+                  cambios: { contenido: e.target.value },
+                  registrarHistorial: false,
+                })
+              }
+              onBlur={() => {
+                if (estadoPrevioTextoRef.current) {
+                  dispatch({
+                    tipo: 'CONFIRMAR_HISTORIAL',
+                    estadoPrevio: estadoPrevioTextoRef.current,
+                  });
+                  estadoPrevioTextoRef.current = null;
+                }
+              }}
+              className="mt-1 w-full rounded-md border border-[var(--color-borde)] bg-[var(--color-fondo)] px-2.5 py-2 text-sm"
+            />
+          </div>
+        )}
+
+        <div className="grid grid-cols-4 gap-1.5">
+          <button
+            type="button"
+            disabled={piezaSeleccionada.bloqueada}
+            onClick={() =>
+              dispatch({ tipo: 'MOVER_POR_TECLADO', direccion: 'izquierda', rapido: false })
+            }
+            aria-label="Mover a la izquierda"
+            className="min-h-[40px] rounded border border-[var(--color-borde)] py-1.5 text-sm disabled:opacity-40"
+          >
+            ←
+          </button>
+          <button
+            type="button"
+            disabled={piezaSeleccionada.bloqueada}
+            onClick={() =>
+              dispatch({ tipo: 'MOVER_POR_TECLADO', direccion: 'arriba', rapido: false })
+            }
+            aria-label="Mover arriba"
+            className="min-h-[40px] rounded border border-[var(--color-borde)] py-1.5 text-sm disabled:opacity-40"
+          >
+            ↑
+          </button>
+          <button
+            type="button"
+            disabled={piezaSeleccionada.bloqueada}
+            onClick={() =>
+              dispatch({ tipo: 'MOVER_POR_TECLADO', direccion: 'abajo', rapido: false })
+            }
+            aria-label="Mover abajo"
+            className="min-h-[40px] rounded border border-[var(--color-borde)] py-1.5 text-sm disabled:opacity-40"
+          >
+            ↓
+          </button>
+          <button
+            type="button"
+            disabled={piezaSeleccionada.bloqueada}
+            onClick={() =>
+              dispatch({ tipo: 'MOVER_POR_TECLADO', direccion: 'derecha', rapido: false })
+            }
+            aria-label="Mover a la derecha"
+            className="min-h-[40px] rounded border border-[var(--color-borde)] py-1.5 text-sm disabled:opacity-40"
+          >
+            →
+          </button>
+        </div>
+
+        <div className="grid grid-cols-2 gap-1.5">
+          <button
+            type="button"
+            disabled={piezaSeleccionada.bloqueada}
+            onClick={() => dispatch({ tipo: 'ESCALAR_POR_TECLADO', factor: 0.9 })}
+            className="min-h-[40px] rounded border border-[var(--color-borde)] py-1.5 text-xs disabled:opacity-40"
+          >
+            Más pequeña (−)
+          </button>
+          <button
+            type="button"
+            disabled={piezaSeleccionada.bloqueada}
+            onClick={() => dispatch({ tipo: 'ESCALAR_POR_TECLADO', factor: 1.1 })}
+            className="min-h-[40px] rounded border border-[var(--color-borde)] py-1.5 text-xs disabled:opacity-40"
+          >
+            Más grande (+)
+          </button>
+          <button
+            type="button"
+            disabled={piezaSeleccionada.bloqueada}
+            onClick={() => dispatch({ tipo: 'ROTAR_POR_TECLADO', deltaGrados: -5 })}
+            className="min-h-[40px] rounded border border-[var(--color-borde)] py-1.5 text-xs disabled:opacity-40"
+          >
+            Rotar -5°
+          </button>
+          <button
+            type="button"
+            disabled={piezaSeleccionada.bloqueada}
+            onClick={() => dispatch({ tipo: 'ROTAR_POR_TECLADO', deltaGrados: 5 })}
+            className="min-h-[40px] rounded border border-[var(--color-borde)] py-1.5 text-xs disabled:opacity-40"
+          >
+            Rotar +5°
+          </button>
+          <button
+            type="button"
+            onClick={() => dispatch({ tipo: 'TRAER_AL_FRENTE', id: piezaSeleccionada.id })}
+            className="min-h-[40px] rounded border border-[var(--color-borde)] py-1.5 text-xs"
+          >
+            Traer al frente
+          </button>
+          <button
+            type="button"
+            onClick={() => dispatch({ tipo: 'ENVIAR_ATRAS', id: piezaSeleccionada.id })}
+            className="min-h-[40px] rounded border border-[var(--color-borde)] py-1.5 text-xs"
+          >
+            Enviar atrás
+          </button>
+          <button
+            type="button"
+            onClick={() =>
+              dispatch({
+                tipo: 'DUPLICAR_PIEZA',
+                id: piezaSeleccionada.id,
+                nuevoId: crearIdUnico('copia'),
+              })
+            }
+            className="min-h-[40px] rounded border border-[var(--color-borde)] py-1.5 text-xs"
+          >
+            Duplicar
+          </button>
+          <button
+            type="button"
+            disabled={piezaSeleccionada.bloqueada}
+            onClick={() => {
+              dispatch({ tipo: 'ELIMINAR_PIEZA', id: piezaSeleccionada.id });
+              setAnuncio('Pieza eliminada.');
+              lienzoRef.current?.focus();
+            }}
+            className="min-h-[40px] rounded border border-[var(--color-acento)] py-1.5 text-xs text-[var(--color-acento)] disabled:opacity-40"
+          >
+            Eliminar
+          </button>
+        </div>
+      </div>
+    );
+  };
+
   return (
-    <section aria-label="Editor de vision board">
-      <h1 className="text-2xl font-semibold">Editor en construcción</h1>
-      <p className="mt-2">Tus fotos se procesarán únicamente en tu navegador.</p>
-    </section>
+    <div
+      className="flex h-[100dvh] w-full flex-col overflow-hidden lg:h-auto lg:gap-4 lg:overflow-visible lg:pb-8"
+      onDragOver={(e) => {
+        e.preventDefault();
+        setArrastrandoArchivo(true);
+      }}
+      onDragLeave={() => setArrastrandoArchivo(false)}
+      onDrop={(e) => {
+        e.preventDefault();
+        setArrastrandoArchivo(false);
+        if (e.dataTransfer.files.length > 0) {
+          void importarArchivos(e.dataTransfer.files);
+        }
+      }}
+    >
+      {/* Input oculto compartido por móvil (+ Foto directo) y escritorio */}
+      <input
+        ref={inputFotoRef}
+        type="file"
+        accept="image/jpeg,image/png,image/webp,image/avif"
+        multiple
+        className="sr-only"
+        onChange={(e) => {
+          if (e.target.files) {
+            void importarArchivos(e.target.files);
+            e.target.value = '';
+          }
+        }}
+      />
+
+      <div className="sr-only" role="status" aria-live="polite">
+        {anuncio}
+      </div>
+
+      {/* Barra superior compacta en móvil, amplia en escritorio */}
+      <header className="flex shrink-0 items-center justify-between gap-2 border-b border-[var(--color-borde)] bg-[var(--color-superficie)] px-3 py-2 lg:rounded-xl lg:border lg:px-4 lg:py-3 lg:shadow-xs">
+        <div className="min-w-0">
+          <h1 className="truncate font-[family-name:var(--font-serif-editorial)] text-base leading-tight lg:text-2xl">
+            Tu vision board
+          </h1>
+          <p className="hidden text-xs text-[var(--color-tinta-suave)] lg:block">
+            Tus fotos no salen de este dispositivo · {formato.ancho} × {formato.alto}
+          </p>
+        </div>
+
+        <div className="flex shrink-0 items-center gap-1.5 lg:gap-2">
+          <button
+            type="button"
+            disabled={estado.pasado.length === 0}
+            onClick={() => {
+              dispatch({ tipo: 'DESHACER' });
+              setAnuncio('Cambio deshecho.');
+            }}
+            aria-label="Deshacer"
+            className="min-h-[36px] rounded-md border border-[var(--color-borde)] bg-[var(--color-fondo)] px-2.5 text-xs disabled:opacity-40 lg:px-3 lg:text-sm"
+          >
+            ↶ <span className="hidden sm:inline">Deshacer</span>
+          </button>
+          <button
+            type="button"
+            disabled={estado.futuro.length === 0}
+            onClick={() => {
+              dispatch({ tipo: 'REHACER' });
+              setAnuncio('Cambio rehecho.');
+            }}
+            aria-label="Rehacer"
+            className="min-h-[36px] rounded-md border border-[var(--color-borde)] bg-[var(--color-fondo)] px-2.5 text-xs disabled:opacity-40 lg:px-3 lg:text-sm"
+          >
+            ↷ <span className="hidden sm:inline">Rehacer</span>
+          </button>
+          <button
+            type="button"
+            disabled={tablero.piezas.length === 0}
+            onClick={() => {
+              dispatch({ tipo: 'RECOMPONER' });
+              setAnuncio('Piezas reorganizadas con composición automática.');
+            }}
+            className="min-h-[36px] rounded-md bg-[var(--color-acento)] px-3 text-xs font-medium text-white hover:bg-[var(--color-acento-hover)] disabled:opacity-40 lg:px-3.5 lg:text-sm"
+          >
+            Recomponer
+          </button>
+        </div>
+      </header>
+
+      {errorImagen && (
+        <div
+          role="alert"
+          className="shrink-0 border-b border-[var(--color-acento)] bg-[var(--color-superficie)] px-3 py-2 text-xs text-[var(--color-acento)] lg:rounded-lg lg:border lg:px-4 lg:text-sm"
+        >
+          {errorImagen}
+        </div>
+      )}
+
+      {/* Cuerpo principal: en móvil flex-1 siempre visible; en escritorio 2 columnas */}
+      <div className="flex min-h-0 flex-1 flex-col lg:grid lg:grid-cols-[minmax(0,1fr)_360px] lg:items-start lg:gap-6">
+        {/* Área del lienzo: ocupa todo el espacio libre sobre el dock/sheet en móvil */}
+        <section
+          ref={lienzoRef}
+          aria-label="Lienzo del vision board"
+          aria-describedby="ayuda-lienzo"
+          tabIndex={0}
+          onKeyDown={manejarTecladoLienzo}
+          className={`flex min-h-0 flex-1 flex-col items-center justify-center bg-[var(--color-superficie-alt)] p-3 transition-colors lg:h-[680px] lg:rounded-2xl lg:border lg:p-6 ${
+            arrastrandoArchivo
+              ? 'border-2 border-dashed border-[var(--color-acento)]'
+              : 'lg:border-[var(--color-borde)]'
+          }`}
+        >
+          <div className="min-h-0 w-full flex-1">
+            <LienzoKonva
+              tablero={tablero}
+              formato={formato}
+              plantilla={plantilla}
+              paleta={paleta}
+              seleccionId={estado.seleccionId}
+              urlsImagenes={urlsImagenes}
+              mostrarRelojGuia={tablero.mantenerZonaReloj}
+              onSeleccionar={(id) => dispatch({ tipo: 'SELECCIONAR_PIEZA', id })}
+              onTransformar={(id, cambios, registrarHistorial) =>
+                dispatch(
+                  registrarHistorial === undefined
+                    ? { tipo: 'ACTUALIZAR_PIEZA', id, cambios }
+                    : { tipo: 'ACTUALIZAR_PIEZA', id, cambios, registrarHistorial },
+                )
+              }
+              onConfirmarHistorial={(estadoPrevio) =>
+                dispatch({ tipo: 'CONFIRMAR_HISTORIAL', estadoPrevio })
+              }
+            />
+          </div>
+
+          <p
+            id="ayuda-lienzo"
+            className="sr-only lg:not-sr-only lg:mt-3 lg:text-center lg:text-xs lg:text-[var(--color-tinta-suave)]"
+          >
+            {tablero.piezas.length === 0
+              ? 'Añade fotos o frases desde el panel (o arrastra y pega fotos aquí).'
+              : 'Arrastra, pellizca o usa teclado en el lienzo: flechas para mover, + y - para tamaño, Escape para soltar.'}
+          </p>
+        </section>
+
+        {/* Barra contextual compacta de pieza seleccionada en móvil (encima del dock) */}
+        <div className="shrink-0 lg:hidden">{renderControlesPieza(true)}</div>
+
+        {/* Sheet compacto desplegable en móvil: deja el lienzo entero visible arriba */}
+        {panelMovilAbierto && (
+          <section
+            aria-label={`Panel de ${panelMovilAbierto}`}
+            className="max-h-[38dvh] shrink-0 overflow-y-auto border-t border-[var(--color-borde)] bg-[var(--color-superficie)] px-3 py-3 lg:hidden"
+          >
+            <div className="mb-2 flex items-center justify-between">
+              <span className="text-xs font-medium tracking-wider text-[var(--color-tinta-suave)] uppercase">
+                {panelMovilAbierto === 'texto'
+                  ? 'Añadir texto'
+                  : panelMovilAbierto === 'estilo'
+                    ? 'Estilo y plantilla'
+                    : `Capas (${tablero.piezas.length})`}
+              </span>
+              <button
+                type="button"
+                onClick={() => setPanelMovilAbierto(null)}
+                className="rounded px-2 py-0.5 text-xs text-[var(--color-tinta-suave)]"
+              >
+                Cerrar ✕
+              </button>
+            </div>
+            {renderContenidoSeccion(panelMovilAbierto, true)}
+          </section>
+        )}
+
+        {/* Dock inferior fijo solo en móvil */}
+        <nav
+          aria-label="Acciones rápidas"
+          className="grid shrink-0 grid-cols-4 gap-1 border-t border-[var(--color-borde)] bg-[var(--color-superficie)] px-2 py-2 lg:hidden"
+        >
+          <button
+            type="button"
+            onClick={() => inputFotoRef.current?.click()}
+            className="min-h-[44px] rounded-lg bg-[var(--color-acento)] px-2 text-xs font-medium text-white"
+          >
+            + Foto
+          </button>
+          <button
+            type="button"
+            aria-pressed={panelMovilAbierto === 'texto'}
+            onClick={() => alternarPanelMovil('texto')}
+            className={`min-h-[44px] rounded-lg border px-2 text-xs font-medium ${
+              panelMovilAbierto === 'texto'
+                ? 'border-[var(--color-acento)] bg-[var(--color-superficie-alt)] text-[var(--color-tinta)]'
+                : 'border-[var(--color-borde)] bg-[var(--color-fondo)] text-[var(--color-tinta)]'
+            }`}
+          >
+            + Texto
+          </button>
+          <button
+            type="button"
+            aria-pressed={panelMovilAbierto === 'estilo'}
+            onClick={() => alternarPanelMovil('estilo')}
+            className={`min-h-[44px] rounded-lg border px-2 text-xs font-medium ${
+              panelMovilAbierto === 'estilo'
+                ? 'border-[var(--color-acento)] bg-[var(--color-superficie-alt)] text-[var(--color-tinta)]'
+                : 'border-[var(--color-borde)] bg-[var(--color-fondo)] text-[var(--color-tinta)]'
+            }`}
+          >
+            Estilo
+          </button>
+          <button
+            type="button"
+            aria-pressed={panelMovilAbierto === 'capas'}
+            onClick={() => alternarPanelMovil('capas')}
+            className={`min-h-[44px] rounded-lg border px-2 text-xs font-medium ${
+              panelMovilAbierto === 'capas'
+                ? 'border-[var(--color-acento)] bg-[var(--color-superficie-alt)] text-[var(--color-tinta)]'
+                : 'border-[var(--color-borde)] bg-[var(--color-fondo)] text-[var(--color-tinta)]'
+            }`}
+          >
+            Capas ({tablero.piezas.length})
+          </button>
+        </nav>
+
+        {/* Panel lateral completo solo en escritorio */}
+        <aside
+          aria-label="Herramientas del editor"
+          className="hidden flex-col gap-4 rounded-2xl border border-[var(--color-borde)] bg-[var(--color-superficie)] p-4 shadow-xs lg:flex"
+        >
+          <button
+            type="button"
+            onClick={() => inputFotoRef.current?.click()}
+            className="w-full rounded-lg bg-[var(--color-acento)] px-4 py-2.5 text-sm font-medium text-white hover:bg-[var(--color-acento-hover)]"
+          >
+            + Elegir fotos del dispositivo
+          </button>
+
+          <div
+            role="group"
+            aria-label="Secciones del editor"
+            className="grid grid-cols-3 gap-1 rounded-lg bg-[var(--color-superficie-alt)] p-1"
+          >
+            {(
+              [
+                ['texto', 'Texto'],
+                ['estilo', 'Estilo'],
+                ['capas', `Capas (${tablero.piezas.length})`],
+              ] as const
+            ).map(([id, etiqueta]) => (
+              <button
+                key={id}
+                type="button"
+                aria-pressed={seccionEscritorio === id}
+                onClick={() => setSeccionEscritorio(id)}
+                className={`min-h-[38px] rounded-md px-2 py-1.5 text-sm font-medium transition-colors ${
+                  seccionEscritorio === id
+                    ? 'bg-[var(--color-superficie)] text-[var(--color-tinta)] shadow-xs'
+                    : 'text-[var(--color-tinta-suave)]'
+                }`}
+              >
+                {etiqueta}
+              </button>
+            ))}
+          </div>
+
+          {renderContenidoSeccion(seccionEscritorio, false)}
+          {renderControlesPieza(false)}
+        </aside>
+      </div>
+    </div>
   );
 }
