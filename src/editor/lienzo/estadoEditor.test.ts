@@ -246,4 +246,29 @@ describe('estadoEditor (reducer puro e historial)', () => {
     expect(estado.pasado.length).toBe(MAX_HISTORIAL);
     expect(estado.pasado[0]?.fondo).toEqual({ tipo: 'color', color: '#000004' });
   });
+
+  it('carga un tablero restaurado y reinicia a tablero limpio reseteando historial y selección', () => {
+    let estado = crearEstadoInicial();
+    estado = reducerEditor(estado, { tipo: 'ANADIR_PIEZA', pieza: crearPiezaTextoPrueba('t1') });
+    expect(estado.pasado).toHaveLength(1);
+    expect(estado.seleccionId).toBe('t1');
+
+    const tableroExterno = {
+      ...crearEstadoInicial({ plantillaId: 'nocturno-oled' }).presente,
+      piezas: [crearPiezaImagenPrueba('restaurada')],
+    };
+
+    const cargado = reducerEditor(estado, { tipo: 'CARGAR_TABLERO', tablero: tableroExterno });
+    expect(cargado.presente.plantillaId).toBe('nocturno-oled');
+    expect(cargado.presente.piezas).toHaveLength(1);
+    expect(cargado.pasado).toHaveLength(0);
+    expect(cargado.futuro).toHaveLength(0);
+    expect(cargado.seleccionId).toBeNull();
+
+    const reiniciado = reducerEditor(cargado, { tipo: 'REINICIAR_TABLERO' });
+    expect(reiniciado.presente.piezas).toHaveLength(0);
+    expect(reiniciado.presente.plantillaId).toBe('editorial-papel');
+    expect(reiniciado.pasado).toHaveLength(0);
+    expect(reiniciado.seleccionId).toBeNull();
+  });
 });

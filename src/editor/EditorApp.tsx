@@ -1,4 +1,14 @@
 import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
+import {
+  borrarTodosLosDatosLocales,
+  cargarUrlsImagenesLocales,
+  exportarProyectoComoArchivo,
+  guardarImagenLocal,
+  guardarTableroLocal,
+  importarProyectoDesdeArchivo,
+  leerTableroLocal,
+  limpiarImagenesHuerfanasLocales,
+} from './almacen/almacenLocal';
 import { encontrarHuecoLibre } from './composicion/autoComposicion';
 import {
   AREAS_VIDA,
@@ -14,7 +24,7 @@ import { crearEstadoInicial, reducerEditor } from './lienzo/estadoEditor';
 import { LienzoKonva } from './lienzo/LienzoKonva';
 import { procesarArchivoImagenLocal } from './lienzo/procesarImagen';
 
-type SeccionPanel = 'texto' | 'estilo' | 'capas';
+type SeccionPanel = 'texto' | 'estilo' | 'capas' | 'proyecto';
 
 function crearIdUnico(prefijo: string): string {
   if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
@@ -41,10 +51,16 @@ export function EditorApp() {
   const [anuncio, setAnuncio] = useState('');
   const [errorImagen, setErrorImagen] = useState<string | null>(null);
   const [arrastrandoArchivo, setArrastrandoArchivo] = useState(false);
+  const [estadoGuardado, setEstadoGuardado] = useState<'cargando' | 'guardado' | 'error'>(
+    'cargando',
+  );
+  const [confirmandoBorrado, setConfirmandoBorrado] = useState(false);
 
   const inputFotoRef = useRef<HTMLInputElement | null>(null);
+  const inputProyectoRef = useRef<HTMLInputElement | null>(null);
   const lienzoRef = useRef<HTMLElement | null>(null);
   const estadoPrevioTextoRef = useRef<typeof tablero | null>(null);
+  const hidratadoRef = useRef(false);
   const urlsRef = useRef<Record<string, string>>({});
   urlsRef.current = urlsImagenes;
 
@@ -56,7 +72,55 @@ export function EditorApp() {
     };
   }, []);
 
+  // Hidratación inicial desde localStorage + IndexedDB y registro del Service Worker PWA.
+  useEffect(() => {
+    let cancelado = false;
+
+    async function hidratar() {
+      try {
+        const tableroGuardado = leerTableroLocal();
+        const urls = await cargarUrlsImagenesLocales();
+        if (cancelado) {
+          for (const url of Object.values(urls)) URL.revokeObjectURL(url);
+          return;
+        }
+        setUrlsImagenes(urls);
+        if (tableroGuardado) {
+          dispatch({ tipo: 'CARGAR_TABLERO', tablero: tableroGuardado });
+          void limpiarImagenesHuerfanasLocales(tableroGuardado);
+        }
+        setEstadoGuardado('guardado');
+      } catch {
+        if (!cancelado) setEstadoGuardado('error');
+      } finally {
+        if (!cancelado) hidratadoRef.current = true;
+      }
+    }
+
+    void hidratar();
+
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('/sw.js').catch(() => {
+        // En desarrollo sobre HTTP no-localhost el navegador bloquea SW; no afecta al editor.
+      });
+    }
+
+    return () => {
+      cancelado = true;
+    };
+  }, []);
+
   const tablero = estado.presente;
+
+  // Autoguardado con debounce en localStorage una vez completada la hidratación inicial.
+  useEffect(() => {
+    if (!hidratadoRef.current) return;
+    const timer = window.setTimeout(() => {
+      const ok = guardarTableroLocal(tablero);
+      setEstadoGuardado(ok ? 'guardado' : 'error');
+    }, 400);
+    return () => window.clearTimeout(timer);
+  }, [tablero]);
   const formato = obtenerFormatoPorId(tablero.formatoId)!;
   const plantilla = obtenerPlantillaPorId(tablero.plantillaId)!;
   const paleta = obtenerPaletaPorId(tablero.paletaId)!;
@@ -79,6 +143,13 @@ export function EditorApp() {
         try {
           const imagenId = crearIdUnico('img');
           const procesada = await procesarArchivoImagenLocal(archivo, imagenId);
+          await guardarImagenLocal({
+            id: procesada.id,
+            blob: procesada.blob,
+            ancho: procesada.ancho,
+            alto: procesada.alto,
+            nombreBase: procesada.nombreBase,
+          });
           setUrlsImagenes((prev) => ({ ...prev, [imagenId]: procesada.objectUrl }));
 
           const anchoBase = Math.round(areaUtil.ancho * 0.47);
@@ -250,6 +321,59 @@ export function EditorApp() {
   const alternarPanelMovil = (seccion: SeccionPanel) => {
     setPanelMovilAbierto((actual) => (actual === seccion ? null : seccion));
     setSeccionEscritorio(seccion);
+    setConfirmandoBorrado(false);
+  };
+
+  const manejarExportarProyecto = async () => {
+    setErrorImagen(null);
+    try {
+      const blob = await exportarProyectoComoArchivo(tablero);
+      const url = URL.createObjectURL(blob);
+      const enlace = document.createElement('a');
+      enlace.href = url;
+      enlace.download = 'mi-vision-board.visionboard.json';
+      enlace.click();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+      setAnuncio('Copia del proyecto descargada en tu dispositivo.');
+    } catch (err) {
+      setErrorImagen(err instanceof Error ? err.message : 'No se pudo guardar la copia.');
+    }
+  };
+
+  const manejarImportarProyecto = async (archivo: File) => {
+    setErrorImagen(null);
+    try {
+      const { tablero: restaurado, urlsImagenes: nuevasUrls } =
+        await importarProyectoDesdeArchivo(archivo);
+      for (const url of Object.values(urlsRef.current)) {
+        URL.revokeObjectURL(url);
+      }
+      setUrlsImagenes(nuevasUrls);
+      dispatch({ tipo: 'CARGAR_TABLERO', tablero: restaurado });
+      setEstadoGuardado('guardado');
+      setPanelMovilAbierto(null);
+      setAnuncio('Proyecto importado correctamente en local.');
+    } catch (err) {
+      setErrorImagen(err instanceof Error ? err.message : 'No se pudo abrir el archivo.');
+    }
+  };
+
+  const manejarBorrarTodo = async () => {
+    setErrorImagen(null);
+    try {
+      await borrarTodosLosDatosLocales();
+      for (const url of Object.values(urlsRef.current)) {
+        URL.revokeObjectURL(url);
+      }
+      setUrlsImagenes({});
+      dispatch({ tipo: 'REINICIAR_TABLERO' });
+      setConfirmandoBorrado(false);
+      setPanelMovilAbierto(null);
+      setEstadoGuardado('guardado');
+      setAnuncio('Todos los datos locales han sido borrados.');
+    } catch {
+      setErrorImagen('No se pudieron borrar los datos locales.');
+    }
   };
 
   const renderContenidoSeccion = (seccion: SeccionPanel, esMovil: boolean) => {
@@ -404,6 +528,68 @@ export function EditorApp() {
                 className="h-4 w-4 accent-[var(--color-acento)]"
               />
             </label>
+          </div>
+        </div>
+      );
+    }
+
+    if (seccion === 'proyecto') {
+      return (
+        <div className="flex flex-col gap-3">
+          <p className="text-xs leading-relaxed text-[var(--color-tinta-suave)]">
+            Tu tablero y tus fotos se guardan automáticamente solo en este navegador. Puedes
+            descargar una copia para abrirla en otro dispositivo o borrar todos los datos locales.
+          </p>
+
+          <div className="grid grid-cols-2 gap-2">
+            <button
+              type="button"
+              onClick={() => void manejarExportarProyecto()}
+              className="min-h-[40px] rounded-md border border-[var(--color-borde)] bg-[var(--color-fondo)] px-3 text-xs font-medium hover:bg-[var(--color-superficie-alt)]"
+            >
+              Guardar copia
+            </button>
+            <button
+              type="button"
+              onClick={() => inputProyectoRef.current?.click()}
+              className="min-h-[40px] rounded-md border border-[var(--color-borde)] bg-[var(--color-fondo)] px-3 text-xs font-medium hover:bg-[var(--color-superficie-alt)]"
+            >
+              Abrir copia
+            </button>
+          </div>
+
+          <div className="border-t border-[var(--color-borde)] pt-3">
+            {!confirmandoBorrado ? (
+              <button
+                type="button"
+                onClick={() => setConfirmandoBorrado(true)}
+                className="min-h-[40px] w-full rounded-md border border-[var(--color-acento)] px-3 text-xs font-medium text-[var(--color-acento)]"
+              >
+                Borrar todos los datos locales
+              </button>
+            ) : (
+              <div className="flex flex-col gap-2 rounded-lg border border-[var(--color-acento)] bg-[var(--color-fondo)] p-2.5">
+                <p className="text-xs text-[var(--color-tinta)]">
+                  Se eliminarán el tablero y todas las fotos guardadas en este navegador.
+                </p>
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setConfirmandoBorrado(false)}
+                    className="min-h-[36px] rounded-md border border-[var(--color-borde)] bg-[var(--color-superficie)] px-2 text-xs"
+                  >
+                    Cancelar
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void manejarBorrarTodo()}
+                    className="min-h-[36px] rounded-md bg-[var(--color-acento)] px-2 text-xs font-medium text-white"
+                  >
+                    Sí, borrar todo
+                  </button>
+                </div>
+              </div>
+            )}
           </div>
         </div>
       );
@@ -758,7 +944,7 @@ export function EditorApp() {
         }
       }}
     >
-      {/* Input oculto compartido por móvil (+ Foto directo) y escritorio */}
+      {/* Inputs ocultos compartidos por móvil y escritorio */}
       <input
         ref={inputFotoRef}
         type="file"
@@ -768,6 +954,19 @@ export function EditorApp() {
         onChange={(e) => {
           if (e.target.files) {
             void importarArchivos(e.target.files);
+            e.target.value = '';
+          }
+        }}
+      />
+      <input
+        ref={inputProyectoRef}
+        type="file"
+        accept=".visionboard.json,application/json"
+        className="sr-only"
+        onChange={(e) => {
+          const archivo = e.target.files?.[0];
+          if (archivo) {
+            void manejarImportarProyecto(archivo);
             e.target.value = '';
           }
         }}
@@ -784,11 +983,22 @@ export function EditorApp() {
             Tu vision board
           </h1>
           <p className="hidden text-xs text-[var(--color-tinta-suave)] lg:block">
-            Tus fotos no salen de este dispositivo · {formato.ancho} × {formato.alto}
+            {estadoGuardado === 'error'
+              ? 'Sin guardado automático (modo privado o sin espacio)'
+              : 'Guardado en este dispositivo · tus fotos nunca salen de aquí'}{' '}
+            · {formato.ancho} × {formato.alto}
           </p>
         </div>
 
         <div className="flex shrink-0 items-center gap-1.5 lg:gap-2">
+          <button
+            type="button"
+            aria-pressed={panelMovilAbierto === 'proyecto'}
+            onClick={() => alternarPanelMovil('proyecto')}
+            className="min-h-[36px] rounded-md border border-[var(--color-borde)] bg-[var(--color-fondo)] px-2.5 text-xs lg:hidden"
+          >
+            Datos
+          </button>
           <button
             type="button"
             disabled={estado.pasado.length === 0}
@@ -899,7 +1109,9 @@ export function EditorApp() {
                   ? 'Añadir texto'
                   : panelMovilAbierto === 'estilo'
                     ? 'Estilo y plantilla'
-                    : `Capas (${tablero.piezas.length})`}
+                    : panelMovilAbierto === 'proyecto'
+                      ? 'Copia y datos locales'
+                      : `Capas (${tablero.piezas.length})`}
               </span>
               <button
                 type="button"
@@ -979,21 +1191,25 @@ export function EditorApp() {
           <div
             role="group"
             aria-label="Secciones del editor"
-            className="grid grid-cols-3 gap-1 rounded-lg bg-[var(--color-superficie-alt)] p-1"
+            className="grid grid-cols-4 gap-1 rounded-lg bg-[var(--color-superficie-alt)] p-1"
           >
             {(
               [
                 ['texto', 'Texto'],
                 ['estilo', 'Estilo'],
                 ['capas', `Capas (${tablero.piezas.length})`],
+                ['proyecto', 'Datos'],
               ] as const
             ).map(([id, etiqueta]) => (
               <button
                 key={id}
                 type="button"
                 aria-pressed={seccionEscritorio === id}
-                onClick={() => setSeccionEscritorio(id)}
-                className={`min-h-[38px] rounded-md px-2 py-1.5 text-sm font-medium transition-colors ${
+                onClick={() => {
+                  setSeccionEscritorio(id);
+                  setConfirmandoBorrado(false);
+                }}
+                className={`min-h-[38px] rounded-md px-1.5 py-1.5 text-xs font-medium transition-colors ${
                   seccionEscritorio === id
                     ? 'bg-[var(--color-superficie)] text-[var(--color-tinta)] shadow-xs'
                     : 'text-[var(--color-tinta-suave)]'

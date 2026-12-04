@@ -76,6 +76,8 @@ export type AccionEditor =
   | { readonly tipo: 'ALTERNAR_ZONA_RELOJ' }
   | { readonly tipo: 'ALTERNAR_ARMONIZACION' }
   | { readonly tipo: 'RECOMPONER' }
+  | { readonly tipo: 'CARGAR_TABLERO'; readonly tablero: Tablero }
+  | { readonly tipo: 'REINICIAR_TABLERO' }
   | { readonly tipo: 'DESHACER' }
   | { readonly tipo: 'REHACER' };
 
@@ -434,6 +436,17 @@ export function reducerEditor(estado: EstadoEditor, accion: AccionEditor): Estad
       });
       return registrarCambio(estado, { ...estado.presente, piezas });
     }
+
+    case 'CARGAR_TABLERO':
+      return {
+        pasado: [],
+        presente: accion.tablero,
+        futuro: [],
+        seleccionId: null,
+      };
+
+    case 'REINICIAR_TABLERO':
+      return crearEstadoInicial();
 
     case 'DESHACER': {
       if (estado.pasado.length === 0) return estado;
