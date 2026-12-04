@@ -259,14 +259,52 @@ export interface TamanoDeseado {
   readonly alto: number;
 }
 
+export interface ResultadoHuecoLibre extends Rectangulo {
+  readonly rotacion: number;
+}
+
+/**
+ * Calcula un tamaño con jerarquía editorial según el número de piezas ya
+ * presentes y la plantilla, evitando que todas las fotos entren idénticas.
+ */
+function variarTamanoCreativo(
+  tamanoDeseado: TamanoDeseado,
+  indicePieza: number,
+  areaUtil: Rectangulo,
+  plantilla: Plantilla,
+): TamanoDeseado {
+  const ratio = Math.max(
+    0.55,
+    Math.min(1.55, tamanoDeseado.alto / Math.max(1, tamanoDeseado.ancho)),
+  );
+
+  if (plantilla.modo === 'rejilla' && indicePieza === 0) {
+    // En Nocturno OLED / rejilla, la primera pieza actúa como cabecera panorámica.
+    const ancho = Math.round(areaUtil.ancho * 0.94);
+    const alto = Math.min(Math.round(areaUtil.alto * 0.32), Math.round(ancho * 0.56));
+    return { ancho, alto };
+  }
+
+  // Factores de escala variados para romper la uniformidad (protagonista, acento, equilibrio).
+  const factoresAncho =
+    plantilla.modo === 'editorial'
+      ? [0.54, 0.41, 0.44, 0.51, 0.42, 0.48]
+      : plantilla.modo === 'polaroid'
+        ? [0.52, 0.45, 0.47, 0.43, 0.49, 0.44]
+        : [0.48, 0.46, 0.48, 0.46, 0.45, 0.45];
+
+  const factor = factoresAncho[indicePieza % factoresAncho.length] ?? 0.46;
+  const ancho = Math.max(96, Math.min(areaUtil.ancho, Math.round(areaUtil.ancho * factor)));
+  const altoMax = Math.round(areaUtil.alto * (indicePieza === 0 ? 0.48 : 0.38));
+  const alto = Math.max(96, Math.min(altoMax, Math.round(ancho * ratio)));
+
+  return { ancho, alto };
+}
+
 /**
  * Busca el mejor hueco libre dentro de `areaUtil` para colocar una pieza nueva
- * sin solapar las piezas ya existentes en el lienzo (teniendo en cuenta sus
- * rotaciones y la separación de la plantilla).
- *
- * Si al tamaño deseado no existe ningún hueco con solape cero, prueba escalas
- * ligeramente menores (0.85x, 0.7x) conservando la relación de aspecto; si el
- * lienzo ya está saturado, elige la posición de menor solape dentro de `areaUtil`.
+ * con composición creativa (balance visual entre cuadrantes, ritmo de tamaños
+ * y rotación acotada en modo polaroid) sin solapar piezas existentes.
  */
 export function encontrarHuecoLibre(
   piezasExistentes: readonly Pieza[],
@@ -274,12 +312,25 @@ export function encontrarHuecoLibre(
   formato: FormatoExportacion,
   plantilla: Plantilla,
   opciones: OpcionesZonaSegura = {},
-): Rectangulo {
+): ResultadoHuecoLibre {
   const { areaUtil } = calcularZonaSegura(formato, opciones);
+  const indicePieza = piezasExistentes.length;
   const gap = Math.max(
     8,
     Math.round(Math.min(areaUtil.ancho, areaUtil.alto) * plantilla.separacionRelativa),
   );
+
+  const rotacion =
+    plantilla.modo === 'polaroid' && plantilla.rotacionMaximaGrados > 0
+      ? Number(
+          (
+            (PATRON_ROTACION_POLAROID[indicePieza % PATRON_ROTACION_POLAROID.length] ?? 0) *
+            plantilla.rotacionMaximaGrados
+          ).toFixed(1),
+        )
+      : 0;
+
+  const tamanoConRitmo = variarTamanoCreativo(tamanoDeseado, indicePieza, areaUtil, plantilla);
 
   // Expandimos cada obstáculo con la separación de la plantilla para dejar aire visual.
   const obstaculos = piezasExistentes.map((pieza) => {
@@ -292,15 +343,41 @@ export function encontrarHuecoLibre(
     };
   });
 
+  // Punto ancla creativo en diagonal/Z para que cada nueva pieza equilibre el lienzo
+  // en lugar de apilarse siempre arriba a la izquierda.
+  const anclasCreativas: readonly (readonly [number, number])[] =
+    plantilla.modo === 'rejilla'
+      ? [
+          [0.5, 0.14],
+          [0.24, 0.5],
+          [0.76, 0.5],
+          [0.26, 0.82],
+          [0.74, 0.82],
+          [0.5, 0.66],
+        ]
+      : [
+          [0.26, 0.18],
+          [0.76, 0.28],
+          [0.28, 0.72],
+          [0.74, 0.78],
+          [0.52, 0.48],
+          [0.78, 0.52],
+        ];
+  const [anclaRelX, anclaRelY] = anclasCreativas[indicePieza % anclasCreativas.length] ?? [
+    0.5, 0.5,
+  ];
+  const objetivoX = areaUtil.x + areaUtil.ancho * anclaRelX;
+  const objetivoY = areaUtil.y + areaUtil.alto * anclaRelY;
+
   const escalas = [1, 0.85, 0.7] as const;
   const pasosX = 12;
   const pasosY = 18;
 
-  let mejorFallback: { caja: Rectangulo; solape: number } | null = null;
+  let mejorFallback: { caja: Rectangulo; solape: number; distancia: number } | null = null;
 
   for (const escala of escalas) {
-    const ancho = Math.max(48, Math.min(areaUtil.ancho, Math.round(tamanoDeseado.ancho * escala)));
-    const alto = Math.max(48, Math.min(areaUtil.alto, Math.round(tamanoDeseado.alto * escala)));
+    const ancho = Math.max(48, Math.min(areaUtil.ancho, Math.round(tamanoConRitmo.ancho * escala)));
+    const alto = Math.max(48, Math.min(areaUtil.alto, Math.round(tamanoConRitmo.alto * escala)));
     const maxX = areaUtil.x + areaUtil.ancho - ancho;
     const maxY = areaUtil.y + areaUtil.alto - alto;
 
@@ -317,34 +394,48 @@ export function encontrarHuecoLibre(
             Math.round(areaUtil.y + ((maxY - areaUtil.y) * i) / pasosY),
           );
 
+    let mejorLibre: { caja: Rectangulo; distancia: number } | null = null;
+
     for (const y of coordsY) {
       for (const x of coordsX) {
-        const candidata: Rectangulo = { x, y, ancho, alto };
+        const candidataBruta: Rectangulo = { x, y, ancho, alto };
+        const candidata = ajustarCajaParaRotacion(candidataBruta, rotacion);
+        const bboxCandidata = calcularBoundingBoxRotado(candidata, rotacion);
+
         let solapeTotal = 0;
         for (const obstaculo of obstaculos) {
-          solapeTotal += areaInterseccion(candidata, obstaculo);
-          if (solapeTotal > 0 && mejorFallback && solapeTotal >= mejorFallback.solape) {
-            break;
-          }
+          solapeTotal += areaInterseccion(bboxCandidata, obstaculo);
         }
+
+        const cx = candidata.x + candidata.ancho / 2;
+        const cy = candidata.y + candidata.alto / 2;
+        const distancia = Math.hypot(cx - objetivoX, cy - objetivoY);
 
         if (solapeTotal === 0) {
-          return candidata;
-        }
-
-        if (escala === 1 && (!mejorFallback || solapeTotal < mejorFallback.solape)) {
-          mejorFallback = { caja: candidata, solape: solapeTotal };
+          if (!mejorLibre || distancia < mejorLibre.distancia) {
+            mejorLibre = { caja: candidata, distancia };
+          }
+        } else if (
+          escala === 1 &&
+          (!mejorFallback ||
+            solapeTotal < mejorFallback.solape ||
+            (solapeTotal === mejorFallback.solape && distancia < mejorFallback.distancia))
+        ) {
+          mejorFallback = { caja: candidata, solape: solapeTotal, distancia };
         }
       }
     }
+
+    if (mejorLibre) {
+      return { ...mejorLibre.caja, rotacion };
+    }
   }
 
-  return (
-    mejorFallback?.caja ?? {
-      x: areaUtil.x,
-      y: areaUtil.y,
-      ancho: Math.min(areaUtil.ancho, Math.round(tamanoDeseado.ancho)),
-      alto: Math.min(areaUtil.alto, Math.round(tamanoDeseado.alto)),
-    }
-  );
+  const respaldo = mejorFallback?.caja ?? {
+    x: areaUtil.x,
+    y: areaUtil.y,
+    ancho: Math.min(areaUtil.ancho, Math.round(tamanoConRitmo.ancho)),
+    alto: Math.min(areaUtil.alto, Math.round(tamanoConRitmo.alto)),
+  };
+  return { ...respaldo, rotacion };
 }

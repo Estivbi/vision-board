@@ -235,4 +235,37 @@ describe('autoposicionamiento en huecos libres (encontrarHuecoLibre)', () => {
     // Debe bajar hacia la parte inferior donde hay menos solape
     expect(hueco.y).toBeGreaterThan(areaUtil.y + areaUtil.alto * 0.5);
   });
+
+  it('distribuye de forma asimétrica (diagonal) y con rotación acotada en Polaroid', () => {
+    const polaroid = obtenerPlantillaPorId('polaroid-diario')!;
+    const primera = encontrarHuecoLibre([], { ancho: 460, alto: 560 }, iphone, polaroid, {
+      mantenerZonaReloj: true,
+    });
+    const segunda = encontrarHuecoLibre(
+      [
+        {
+          id: 'p1',
+          tipo: 'imagen',
+          imagenId: 'img-1',
+          textoAlternativo: 'Foto 1',
+          x: primera.x,
+          y: primera.y,
+          ancho: primera.ancho,
+          alto: primera.alto,
+          rotacion: primera.rotacion,
+          bloqueada: false,
+        },
+      ],
+      { ancho: 460, alto: 560 },
+      iphone,
+      polaroid,
+      { mantenerZonaReloj: true },
+    );
+
+    // La segunda se coloca al lado opuesto (no debajo en la misma columna) y con distinta inclinación
+    expect(segunda.x).toBeGreaterThan(primera.x + primera.ancho * 0.5);
+    expect(primera.rotacion).not.toBe(0);
+    expect(segunda.rotacion).not.toBe(0);
+    expect(Math.sign(primera.rotacion)).not.toBe(Math.sign(segunda.rotacion));
+  });
 });

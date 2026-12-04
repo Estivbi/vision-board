@@ -104,7 +104,7 @@ export function EditorApp() {
             y: hueco.y,
             ancho: hueco.ancho,
             alto: hueco.alto,
-            rotacion: 0,
+            rotacion: hueco.rotacion,
             bloqueada: false,
           };
 
