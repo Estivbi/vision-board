@@ -9,6 +9,12 @@ function intersectan(a: Rectangulo, b: Rectangulo): boolean {
   return a.x < b.x + b.ancho && a.x + a.ancho > b.x && a.y < b.y + b.alto && a.y + a.alto > b.y;
 }
 
+function areaInterseccion(a: Rectangulo, b: Rectangulo): number {
+  const solapeX = Math.max(0, Math.min(a.x + a.ancho, b.x + b.ancho) - Math.max(a.x, b.x));
+  const solapeY = Math.max(0, Math.min(a.y + a.alto, b.y + b.alto) - Math.max(a.y, b.y));
+  return solapeX * solapeY;
+}
+
 /**
  * Calcula el rectángulo envolvente (axis-aligned bounding box) de una caja
  * rotada `grados` alrededor de su centro geométrico.
@@ -246,4 +252,99 @@ export function componerAutomaticamente(
   }
 
   return resultado;
+}
+
+export interface TamanoDeseado {
+  readonly ancho: number;
+  readonly alto: number;
+}
+
+/**
+ * Busca el mejor hueco libre dentro de `areaUtil` para colocar una pieza nueva
+ * sin solapar las piezas ya existentes en el lienzo (teniendo en cuenta sus
+ * rotaciones y la separación de la plantilla).
+ *
+ * Si al tamaño deseado no existe ningún hueco con solape cero, prueba escalas
+ * ligeramente menores (0.85x, 0.7x) conservando la relación de aspecto; si el
+ * lienzo ya está saturado, elige la posición de menor solape dentro de `areaUtil`.
+ */
+export function encontrarHuecoLibre(
+  piezasExistentes: readonly Pieza[],
+  tamanoDeseado: TamanoDeseado,
+  formato: FormatoExportacion,
+  plantilla: Plantilla,
+  opciones: OpcionesZonaSegura = {},
+): Rectangulo {
+  const { areaUtil } = calcularZonaSegura(formato, opciones);
+  const gap = Math.max(
+    8,
+    Math.round(Math.min(areaUtil.ancho, areaUtil.alto) * plantilla.separacionRelativa),
+  );
+
+  // Expandimos cada obstáculo con la separación de la plantilla para dejar aire visual.
+  const obstaculos = piezasExistentes.map((pieza) => {
+    const bbox = calcularBoundingBoxRotado(pieza, pieza.rotacion);
+    return {
+      x: bbox.x - gap,
+      y: bbox.y - gap,
+      ancho: bbox.ancho + gap * 2,
+      alto: bbox.alto + gap * 2,
+    };
+  });
+
+  const escalas = [1, 0.85, 0.7] as const;
+  const pasosX = 12;
+  const pasosY = 18;
+
+  let mejorFallback: { caja: Rectangulo; solape: number } | null = null;
+
+  for (const escala of escalas) {
+    const ancho = Math.max(48, Math.min(areaUtil.ancho, Math.round(tamanoDeseado.ancho * escala)));
+    const alto = Math.max(48, Math.min(areaUtil.alto, Math.round(tamanoDeseado.alto * escala)));
+    const maxX = areaUtil.x + areaUtil.ancho - ancho;
+    const maxY = areaUtil.y + areaUtil.alto - alto;
+
+    const coordsX =
+      maxX <= areaUtil.x
+        ? [areaUtil.x]
+        : Array.from({ length: pasosX + 1 }, (_, i) =>
+            Math.round(areaUtil.x + ((maxX - areaUtil.x) * i) / pasosX),
+          );
+    const coordsY =
+      maxY <= areaUtil.y
+        ? [areaUtil.y]
+        : Array.from({ length: pasosY + 1 }, (_, i) =>
+            Math.round(areaUtil.y + ((maxY - areaUtil.y) * i) / pasosY),
+          );
+
+    for (const y of coordsY) {
+      for (const x of coordsX) {
+        const candidata: Rectangulo = { x, y, ancho, alto };
+        let solapeTotal = 0;
+        for (const obstaculo of obstaculos) {
+          solapeTotal += areaInterseccion(candidata, obstaculo);
+          if (solapeTotal > 0 && mejorFallback && solapeTotal >= mejorFallback.solape) {
+            break;
+          }
+        }
+
+        if (solapeTotal === 0) {
+          return candidata;
+        }
+
+        if (escala === 1 && (!mejorFallback || solapeTotal < mejorFallback.solape)) {
+          mejorFallback = { caja: candidata, solape: solapeTotal };
+        }
+      }
+    }
+  }
+
+  return (
+    mejorFallback?.caja ?? {
+      x: areaUtil.x,
+      y: areaUtil.y,
+      ancho: Math.min(areaUtil.ancho, Math.round(tamanoDeseado.ancho)),
+      alto: Math.min(areaUtil.alto, Math.round(tamanoDeseado.alto)),
+    }
+  );
 }

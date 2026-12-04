@@ -5,6 +5,7 @@ import {
   MAX_PIEZAS_AUTO_COMPOSICION,
   calcularBoundingBoxRotado,
   componerAutomaticamente,
+  encontrarHuecoLibre,
 } from './autoComposicion';
 import { obtenerPlantillaPorId } from './plantillas';
 import type { Pieza, Rectangulo } from './tipos';
@@ -153,5 +154,85 @@ describe('composición automática', () => {
     for (const pieza of resultado) {
       expect(pieza.y).toBeGreaterThanOrEqual(zonaReloj!.alto);
     }
+  });
+});
+
+describe('autoposicionamiento en huecos libres (encontrarHuecoLibre)', () => {
+  const iphone = obtenerFormatoPorId('movil-iphone')!;
+  const editorial = obtenerPlantillaPorId('editorial-papel')!;
+
+  it('coloca la primera pieza dentro del área útil respetando la zona del reloj', () => {
+    const { areaUtil, zonaReloj } = calcularZonaSegura(iphone, { mantenerZonaReloj: true });
+    const hueco = encontrarHuecoLibre([], { ancho: 460, alto: 560 }, iphone, editorial, {
+      mantenerZonaReloj: true,
+    });
+
+    expect(hueco.x).toBeGreaterThanOrEqual(areaUtil.x);
+    expect(hueco.y).toBeGreaterThanOrEqual(zonaReloj!.alto);
+    expect(hueco.x + hueco.ancho).toBeLessThanOrEqual(areaUtil.x + areaUtil.ancho);
+    expect(hueco.y + hueco.alto).toBeLessThanOrEqual(areaUtil.y + areaUtil.alto);
+  });
+
+  it('encuentra huecos sin solape al añadir 4 fotos consecutivas', () => {
+    const { areaUtil } = calcularZonaSegura(iphone, { mantenerZonaReloj: true });
+    const acumuladas: Pieza[] = [];
+
+    for (let i = 0; i < 4; i++) {
+      const hueco = encontrarHuecoLibre(acumuladas, { ancho: 460, alto: 560 }, iphone, editorial, {
+        mantenerZonaReloj: true,
+      });
+
+      expect(hueco.x).toBeGreaterThanOrEqual(areaUtil.x);
+      expect(hueco.y).toBeGreaterThanOrEqual(areaUtil.y);
+      expect(hueco.x + hueco.ancho).toBeLessThanOrEqual(areaUtil.x + areaUtil.ancho);
+      expect(hueco.y + hueco.alto).toBeLessThanOrEqual(areaUtil.y + areaUtil.alto);
+
+      for (const previa of acumuladas) {
+        expect(seSolapan(hueco, previa)).toBe(false);
+      }
+
+      acumuladas.push({
+        id: `foto-${i + 1}`,
+        tipo: 'imagen',
+        imagenId: `img-${i + 1}`,
+        textoAlternativo: `Foto ${i + 1}`,
+        x: hueco.x,
+        y: hueco.y,
+        ancho: hueco.ancho,
+        alto: hueco.alto,
+        rotacion: 0,
+        bloqueada: false,
+      });
+    }
+  });
+
+  it('elige el hueco de menor solape y nunca sale del área útil cuando el lienzo está lleno', () => {
+    const { areaUtil } = calcularZonaSegura(iphone, { mantenerZonaReloj: true });
+    // Llenamos el área útil con 2 bloques que cubren casi todo salvo la franja inferior
+    const existentes: Pieza[] = [
+      {
+        id: 'b1',
+        tipo: 'imagen',
+        imagenId: 'img-1',
+        textoAlternativo: 'Bloque 1',
+        x: areaUtil.x,
+        y: areaUtil.y,
+        ancho: areaUtil.ancho,
+        alto: Math.round(areaUtil.alto * 0.75),
+        rotacion: 0,
+        bloqueada: false,
+      },
+    ];
+
+    const hueco = encontrarHuecoLibre(existentes, { ancho: 460, alto: 520 }, iphone, editorial, {
+      mantenerZonaReloj: true,
+    });
+
+    expect(hueco.x).toBeGreaterThanOrEqual(areaUtil.x);
+    expect(hueco.y).toBeGreaterThanOrEqual(areaUtil.y);
+    expect(hueco.x + hueco.ancho).toBeLessThanOrEqual(areaUtil.x + areaUtil.ancho);
+    expect(hueco.y + hueco.alto).toBeLessThanOrEqual(areaUtil.y + areaUtil.alto);
+    // Debe bajar hacia la parte inferior donde hay menos solape
+    expect(hueco.y).toBeGreaterThan(areaUtil.y + areaUtil.alto * 0.5);
   });
 });

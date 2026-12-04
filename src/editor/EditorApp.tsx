@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
+import { encontrarHuecoLibre } from './composicion/autoComposicion';
 import {
   AREAS_VIDA,
   FRASES_POR_AREA,
@@ -72,41 +73,43 @@ export function EditorApp() {
       if (lista.length === 0) return;
 
       let importadas = 0;
+      const piezasAcumuladas: Pieza[] = [...tablero.piezas];
+
       for (const archivo of lista) {
         try {
           const imagenId = crearIdUnico('img');
           const procesada = await procesarArchivoImagenLocal(archivo, imagenId);
           setUrlsImagenes((prev) => ({ ...prev, [imagenId]: procesada.objectUrl }));
 
-          const anchoBase = Math.round(areaUtil.ancho * 0.48);
+          const anchoBase = Math.round(areaUtil.ancho * 0.47);
           const altoBase = Math.round(
             anchoBase * Math.min(1.4, Math.max(0.65, procesada.alto / procesada.ancho)),
           );
-          const desplazamiento = (tablero.piezas.length + importadas) * 28;
+          const hueco = encontrarHuecoLibre(
+            piezasAcumuladas,
+            { ancho: anchoBase, alto: altoBase },
+            formato,
+            plantilla,
+            { mantenerZonaReloj: tablero.mantenerZonaReloj },
+          );
 
-          dispatch({
-            tipo: 'ANADIR_PIEZA',
-            pieza: {
-              id: crearIdUnico('pieza'),
-              tipo: 'imagen',
-              imagenId,
-              textoAlternativo: procesada.nombreBase,
-              ajuste: 'cubrir',
-              pie: procesada.nombreBase.slice(0, 24),
-              x: Math.min(
-                areaUtil.x + desplazamiento,
-                areaUtil.x + Math.max(0, areaUtil.ancho - anchoBase),
-              ),
-              y: Math.min(
-                areaUtil.y + desplazamiento,
-                areaUtil.y + Math.max(0, areaUtil.alto - altoBase),
-              ),
-              ancho: anchoBase,
-              alto: altoBase,
-              rotacion: 0,
-              bloqueada: false,
-            },
-          });
+          const nuevaPieza: Pieza = {
+            id: crearIdUnico('pieza'),
+            tipo: 'imagen',
+            imagenId,
+            textoAlternativo: procesada.nombreBase,
+            ajuste: 'cubrir',
+            pie: procesada.nombreBase.slice(0, 24),
+            x: hueco.x,
+            y: hueco.y,
+            ancho: hueco.ancho,
+            alto: hueco.alto,
+            rotacion: 0,
+            bloqueada: false,
+          };
+
+          piezasAcumuladas.push(nuevaPieza);
+          dispatch({ tipo: 'ANADIR_PIEZA', pieza: nuevaPieza });
           importadas += 1;
         } catch (err) {
           setErrorImagen(err instanceof Error ? err.message : 'No se pudo procesar la foto.');
@@ -122,7 +125,7 @@ export function EditorApp() {
         );
       }
     },
-    [areaUtil, tablero.piezas.length],
+    [areaUtil.ancho, formato, plantilla, tablero.mantenerZonaReloj, tablero.piezas],
   );
 
   useEffect(() => {
@@ -174,6 +177,9 @@ export function EditorApp() {
     if (!limpio) return;
     const ancho = Math.round(areaUtil.ancho * 0.78);
     const alto = variante === 'titulo' ? 150 : 130;
+    const hueco = encontrarHuecoLibre(tablero.piezas, { ancho, alto }, formato, plantilla, {
+      mantenerZonaReloj: tablero.mantenerZonaReloj,
+    });
     dispatch({
       tipo: 'ANADIR_PIEZA',
       pieza: {
@@ -181,10 +187,10 @@ export function EditorApp() {
         tipo: 'texto',
         contenido: limpio,
         variante,
-        x: areaUtil.x + Math.round((areaUtil.ancho - ancho) / 2),
-        y: areaUtil.y + Math.round(areaUtil.alto * 0.35),
-        ancho,
-        alto,
+        x: hueco.x,
+        y: hueco.y,
+        ancho: hueco.ancho,
+        alto: hueco.alto,
         rotacion: 0,
         bloqueada: false,
       },
