@@ -99,3 +99,17 @@ Este documento recoge las decisiones técnicas relevantes del proyecto: el conte
 - **Consecuencias:**
   - Las páginas fuera de `/crear` mantienen **0 KB de JavaScript** (verificado por `scripts/verificar-salida.mjs`).
   - Toda acción del lienzo (mover, redimensionar, rotar, bloquear, capas, duplicar, eliminar, deshacer/rehacer) tiene equivalente accesible en DOM por teclado (`estadoEditor.ts`), evitando depender únicamente del canvas.
+
+---
+
+## ADR-008 · Persistencia local (`idb` + `localStorage`), archivo `.visionboard.json` y PWA ligera
+
+- **Estado:** Aceptada con OK de Carol (Hito 3)
+- **Contexto:** El tablero y sus fotos deben sobrevivir a recargas sin cuentas ni servidor, permitir mover un proyecto entre dispositivos, ofrecer un borrado total visible y funcionar sin conexión como PWA sin añadir JavaScript a las páginas SEO.
+- **Decisión:**
+  1. **`idb@8.0.4` (~1,2 KB gzip, 0 dependencias transitivas)** para guardar los `Blob` de imágenes en `IndexedDB` (`vision-board-db`) y `localStorage` para el JSON versionado (`vision-board:tablero:v1`) con validación estricta en `esquemaLocal.ts`. *Alternativa descartada:* guardar imágenes en `localStorage` (límite de ~5 MB y bloqueo síncrono).
+  2. **Archivo portátil `.visionboard.json`:** JSON autocontenido con las imágenes raster ya reducidas (`<= 1600 px`, sin EXIF) en base64, rechazando cualquier SVG o URL remota al importar e importando de forma atómica en una transacción IDB. *Alternativa descartada:* `.zip` con `jszip`/`fflate` para evitar dependencias extra.
+  3. **PWA sin Workbox:** `public/manifest.webmanifest`, iconos SVG propios y `public/sw.js` registrado únicamente desde `EditorApp.tsx` (así `/` y las futuras páginas SEO conservan **0 KB de JS**). *Alternativa descartada:* Workbox (añade complejidad de build y peso innecesario para 1 ruta offline).
+- **Consecuencias:**
+  - Cero datos personales en servidor y borrado total garantizado en un botón con confirmación (cancelando cualquier autoguardado pendiente).
+  - Limitaciones conocidas: Safari puede desalojar almacenamiento local tras 7 días sin uso (por eso se ofrece "Guardar copia" visible); la sincronización entre múltiples pestañas abiertas a la vez y los iconos PNG `apple-touch-icon` se pulirán antes del lanzamiento (Hitos 5–6).

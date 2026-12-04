@@ -1,4 +1,14 @@
 import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
+import {
+  borrarTodosLosDatosLocales,
+  cargarUrlsImagenesLocales,
+  exportarProyectoComoArchivo,
+  guardarImagenLocal,
+  guardarTableroLocal,
+  importarProyectoDesdeArchivo,
+  leerTableroLocal,
+  limpiarImagenesHuerfanasLocales,
+} from './almacen/almacenLocal';
 import { encontrarHuecoLibre } from './composicion/autoComposicion';
 import {
   AREAS_VIDA,
@@ -14,7 +24,7 @@ import { crearEstadoInicial, reducerEditor } from './lienzo/estadoEditor';
 import { LienzoKonva } from './lienzo/LienzoKonva';
 import { procesarArchivoImagenLocal } from './lienzo/procesarImagen';
 
-type SeccionPanel = 'texto' | 'estilo' | 'capas';
+type SeccionPanel = 'texto' | 'estilo' | 'capas' | 'proyecto';
 
 function crearIdUnico(prefijo: string): string {
   if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
@@ -32,24 +42,47 @@ function crearIdUnico(prefijo: string): string {
  * directamente la galería en un toque. En escritorio usa dos columnas.
  */
 export function EditorApp() {
-  const [estado, dispatch] = useReducer(reducerEditor, undefined, () => crearEstadoInicial());
+  // Inicialización síncrona desde localStorage para evitar parpadeo vacío o pérdida
+  // de ediciones si IndexedDB tarda o falla al cargar.
+  const [estado, dispatch] = useReducer(reducerEditor, undefined, () => {
+    const guardado = leerTableroLocal();
+    if (guardado) {
+      return {
+        pasado: [],
+        presente: guardado,
+        futuro: [],
+        seleccionId: null,
+      };
+    }
+    return crearEstadoInicial();
+  });
   const [seccionEscritorio, setSeccionEscritorio] = useState<SeccionPanel>('texto');
   const [panelMovilAbierto, setPanelMovilAbierto] = useState<SeccionPanel | null>(null);
   const [areaActiva, setAreaActiva] = useState<AreaVida>('viajes');
   const [textoNuevo, setTextoNuevo] = useState('');
   const [urlsImagenes, setUrlsImagenes] = useState<Record<string, string>>({});
   const [anuncio, setAnuncio] = useState('');
-  const [errorImagen, setErrorImagen] = useState<string | null>(null);
+  const [mensajeError, setMensajeError] = useState<string | null>(null);
   const [arrastrandoArchivo, setArrastrandoArchivo] = useState(false);
+  const [estadoGuardado, setEstadoGuardado] = useState<'listo' | 'guardado' | 'error'>('listo');
+  const [confirmandoBorrado, setConfirmandoBorrado] = useState(false);
 
   const inputFotoRef = useRef<HTMLInputElement | null>(null);
+  const inputProyectoRef = useRef<HTMLInputElement | null>(null);
+  const botonCancelarBorradoRef = useRef<HTMLButtonElement | null>(null);
   const lienzoRef = useRef<HTMLElement | null>(null);
   const estadoPrevioTextoRef = useRef<typeof tablero | null>(null);
+  const timerGuardadoRef = useRef<number | null>(null);
+  // Evita reescribir localStorage en el primer render y justo tras "Borrar todo".
+  const omitirProximoGuardadoRef = useRef(true);
   const urlsRef = useRef<Record<string, string>>({});
   urlsRef.current = urlsImagenes;
 
   useEffect(() => {
     return () => {
+      if (timerGuardadoRef.current !== null) {
+        window.clearTimeout(timerGuardadoRef.current);
+      }
       for (const url of Object.values(urlsRef.current)) {
         URL.revokeObjectURL(url);
       }
@@ -57,6 +90,67 @@ export function EditorApp() {
   }, []);
 
   const tablero = estado.presente;
+  const tableroInicialRef = useRef(tablero);
+
+  // Carga de Blobs desde IndexedDB y registro del Service Worker PWA.
+  useEffect(() => {
+    let cancelado = false;
+
+    async function cargarImagenes() {
+      try {
+        const urls = await cargarUrlsImagenesLocales();
+        if (cancelado) {
+          for (const url of Object.values(urls)) URL.revokeObjectURL(url);
+          return;
+        }
+        setUrlsImagenes(urls);
+        setEstadoGuardado('guardado');
+        limpiarImagenesHuerfanasLocales(tableroInicialRef.current).catch(() => {
+          // Limpieza no crítica; ignoramos fallos transitorios de IDB.
+        });
+      } catch {
+        if (!cancelado) setEstadoGuardado('error');
+      }
+    }
+
+    void cargarImagenes();
+
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('/sw.js').catch(() => {
+        // En desarrollo sobre HTTP no-localhost el navegador bloquea SW; no afecta al editor.
+      });
+    }
+
+    return () => {
+      cancelado = true;
+    };
+  }, []);
+
+  // Autoguardado con debounce en localStorage solo ante ediciones reales del usuario.
+  useEffect(() => {
+    if (omitirProximoGuardadoRef.current) {
+      omitirProximoGuardadoRef.current = false;
+      return;
+    }
+    timerGuardadoRef.current = window.setTimeout(() => {
+      timerGuardadoRef.current = null;
+      const ok = guardarTableroLocal(tablero);
+      setEstadoGuardado(ok ? 'guardado' : 'error');
+    }, 400);
+
+    return () => {
+      if (timerGuardadoRef.current !== null) {
+        window.clearTimeout(timerGuardadoRef.current);
+        timerGuardadoRef.current = null;
+      }
+    };
+  }, [tablero]);
+
+  useEffect(() => {
+    if (confirmandoBorrado) {
+      botonCancelarBorradoRef.current?.focus();
+    }
+  }, [confirmandoBorrado]);
   const formato = obtenerFormatoPorId(tablero.formatoId)!;
   const plantilla = obtenerPlantillaPorId(tablero.plantillaId)!;
   const paleta = obtenerPaletaPorId(tablero.paletaId)!;
@@ -68,7 +162,7 @@ export function EditorApp() {
 
   const importarArchivos = useCallback(
     async (archivos: FileList | readonly File[]) => {
-      setErrorImagen(null);
+      setMensajeError(null);
       const lista = Array.from(archivos);
       if (lista.length === 0) return;
 
@@ -79,6 +173,16 @@ export function EditorApp() {
         try {
           const imagenId = crearIdUnico('img');
           const procesada = await procesarArchivoImagenLocal(archivo, imagenId);
+          // Degrada a modo memoria si IndexedDB falla (nunca se bloquea la creación).
+          guardarImagenLocal({
+            id: procesada.id,
+            blob: procesada.blob,
+            ancho: procesada.ancho,
+            alto: procesada.alto,
+            nombreBase: procesada.nombreBase,
+          }).catch(() => {
+            setEstadoGuardado('error');
+          });
           setUrlsImagenes((prev) => ({ ...prev, [imagenId]: procesada.objectUrl }));
 
           const anchoBase = Math.round(areaUtil.ancho * 0.47);
@@ -112,7 +216,7 @@ export function EditorApp() {
           dispatch({ tipo: 'ANADIR_PIEZA', pieza: nuevaPieza });
           importadas += 1;
         } catch (err) {
-          setErrorImagen(err instanceof Error ? err.message : 'No se pudo procesar la foto.');
+          setMensajeError(err instanceof Error ? err.message : 'No se pudo procesar la foto.');
         }
       }
 
@@ -250,6 +354,66 @@ export function EditorApp() {
   const alternarPanelMovil = (seccion: SeccionPanel) => {
     setPanelMovilAbierto((actual) => (actual === seccion ? null : seccion));
     setSeccionEscritorio(seccion);
+    setConfirmandoBorrado(false);
+  };
+
+  const manejarExportarProyecto = async () => {
+    setMensajeError(null);
+    try {
+      const blob = await exportarProyectoComoArchivo(tablero);
+      const url = URL.createObjectURL(blob);
+      const enlace = document.createElement('a');
+      enlace.href = url;
+      enlace.download = 'mi-vision-board.visionboard.json';
+      enlace.click();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+      setAnuncio('Copia del proyecto descargada en tu dispositivo.');
+    } catch (err) {
+      setMensajeError(err instanceof Error ? err.message : 'No se pudo guardar la copia.');
+    }
+  };
+
+  const manejarImportarProyecto = async (archivo: File) => {
+    setMensajeError(null);
+    try {
+      const { tablero: restaurado, urlsImagenes: nuevasUrls } =
+        await importarProyectoDesdeArchivo(archivo);
+      for (const url of Object.values(urlsRef.current)) {
+        URL.revokeObjectURL(url);
+      }
+      omitirProximoGuardadoRef.current = true;
+      setUrlsImagenes(nuevasUrls);
+      dispatch({ tipo: 'CARGAR_TABLERO', tablero: restaurado });
+      setEstadoGuardado('guardado');
+      setPanelMovilAbierto(null);
+      setAnuncio('Proyecto importado correctamente en local.');
+    } catch (err) {
+      setMensajeError(err instanceof Error ? err.message : 'No se pudo abrir el archivo.');
+    }
+  };
+
+  const manejarBorrarTodo = async () => {
+    setMensajeError(null);
+    if (timerGuardadoRef.current !== null) {
+      window.clearTimeout(timerGuardadoRef.current);
+      timerGuardadoRef.current = null;
+    }
+    try {
+      await borrarTodosLosDatosLocales();
+      for (const url of Object.values(urlsRef.current)) {
+        URL.revokeObjectURL(url);
+      }
+      omitirProximoGuardadoRef.current = true;
+      setUrlsImagenes({});
+      dispatch({ tipo: 'REINICIAR_TABLERO' });
+      setConfirmandoBorrado(false);
+      setPanelMovilAbierto(null);
+      setEstadoGuardado('listo');
+      setAnuncio('Todos los datos locales han sido borrados.');
+      lienzoRef.current?.focus();
+    } catch {
+      setMensajeError('No se pudieron borrar los datos locales.');
+    }
   };
 
   const renderContenidoSeccion = (seccion: SeccionPanel, esMovil: boolean) => {
@@ -404,6 +568,69 @@ export function EditorApp() {
                 className="h-4 w-4 accent-[var(--color-acento)]"
               />
             </label>
+          </div>
+        </div>
+      );
+    }
+
+    if (seccion === 'proyecto') {
+      return (
+        <div className="flex flex-col gap-3">
+          <p className="text-xs leading-relaxed text-[var(--color-tinta-suave)]">
+            Tu tablero y tus fotos se guardan automáticamente solo en este navegador. Puedes
+            descargar una copia para abrirla en otro dispositivo o borrar todos los datos locales.
+          </p>
+
+          <div className="grid grid-cols-2 gap-2">
+            <button
+              type="button"
+              onClick={() => void manejarExportarProyecto()}
+              className="min-h-[40px] rounded-md border border-[var(--color-borde)] bg-[var(--color-fondo)] px-3 text-xs font-medium hover:bg-[var(--color-superficie-alt)]"
+            >
+              Guardar copia
+            </button>
+            <button
+              type="button"
+              onClick={() => inputProyectoRef.current?.click()}
+              className="min-h-[40px] rounded-md border border-[var(--color-borde)] bg-[var(--color-fondo)] px-3 text-xs font-medium hover:bg-[var(--color-superficie-alt)]"
+            >
+              Abrir copia
+            </button>
+          </div>
+
+          <div className="border-t border-[var(--color-borde)] pt-3">
+            {!confirmandoBorrado ? (
+              <button
+                type="button"
+                onClick={() => setConfirmandoBorrado(true)}
+                className="min-h-[40px] w-full rounded-md border border-[var(--color-acento)] px-3 text-xs font-medium text-[var(--color-acento)]"
+              >
+                Borrar todos los datos locales
+              </button>
+            ) : (
+              <div className="flex flex-col gap-2 rounded-lg border border-[var(--color-acento)] bg-[var(--color-fondo)] p-2.5">
+                <p className="text-xs text-[var(--color-tinta)]">
+                  Se eliminarán el tablero y todas las fotos guardadas en este navegador.
+                </p>
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    ref={botonCancelarBorradoRef}
+                    type="button"
+                    onClick={() => setConfirmandoBorrado(false)}
+                    className="min-h-[36px] rounded-md border border-[var(--color-borde)] bg-[var(--color-superficie)] px-2 text-xs"
+                  >
+                    Cancelar
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void manejarBorrarTodo()}
+                    className="min-h-[36px] rounded-md bg-[var(--color-acento)] px-2 text-xs font-medium text-white"
+                  >
+                    Sí, borrar todo
+                  </button>
+                </div>
+              </div>
+            )}
           </div>
         </div>
       );
@@ -758,16 +985,33 @@ export function EditorApp() {
         }
       }}
     >
-      {/* Input oculto compartido por móvil (+ Foto directo) y escritorio */}
+      {/* Inputs ocultos compartidos por móvil y escritorio */}
       <input
         ref={inputFotoRef}
         type="file"
         accept="image/jpeg,image/png,image/webp,image/avif"
         multiple
+        tabIndex={-1}
+        aria-hidden="true"
         className="sr-only"
         onChange={(e) => {
           if (e.target.files) {
             void importarArchivos(e.target.files);
+            e.target.value = '';
+          }
+        }}
+      />
+      <input
+        ref={inputProyectoRef}
+        type="file"
+        accept=".visionboard.json,application/json"
+        tabIndex={-1}
+        aria-hidden="true"
+        className="sr-only"
+        onChange={(e) => {
+          const archivo = e.target.files?.[0];
+          if (archivo) {
+            void manejarImportarProyecto(archivo);
             e.target.value = '';
           }
         }}
@@ -784,11 +1028,22 @@ export function EditorApp() {
             Tu vision board
           </h1>
           <p className="hidden text-xs text-[var(--color-tinta-suave)] lg:block">
-            Tus fotos no salen de este dispositivo · {formato.ancho} × {formato.alto}
+            {estadoGuardado === 'error'
+              ? 'Sin guardado automático (modo privado o sin espacio)'
+              : 'Guardado en este dispositivo · tus fotos nunca salen de aquí'}{' '}
+            · {formato.ancho} × {formato.alto}
           </p>
         </div>
 
         <div className="flex shrink-0 items-center gap-1.5 lg:gap-2">
+          <button
+            type="button"
+            aria-pressed={panelMovilAbierto === 'proyecto'}
+            onClick={() => alternarPanelMovil('proyecto')}
+            className="min-h-[36px] rounded-md border border-[var(--color-borde)] bg-[var(--color-fondo)] px-2.5 text-xs lg:hidden"
+          >
+            Datos
+          </button>
           <button
             type="button"
             disabled={estado.pasado.length === 0}
@@ -827,12 +1082,13 @@ export function EditorApp() {
         </div>
       </header>
 
-      {errorImagen && (
+      {(mensajeError || estadoGuardado === 'error') && (
         <div
           role="alert"
           className="shrink-0 border-b border-[var(--color-acento)] bg-[var(--color-superficie)] px-3 py-2 text-xs text-[var(--color-acento)] lg:rounded-lg lg:border lg:px-4 lg:text-sm"
         >
-          {errorImagen}
+          {mensajeError ??
+            'No se pudo guardar automáticamente en este navegador (modo privado o sin espacio). Puedes descargar una copia en Datos.'}
         </div>
       )}
 
@@ -899,7 +1155,9 @@ export function EditorApp() {
                   ? 'Añadir texto'
                   : panelMovilAbierto === 'estilo'
                     ? 'Estilo y plantilla'
-                    : `Capas (${tablero.piezas.length})`}
+                    : panelMovilAbierto === 'proyecto'
+                      ? 'Copia y datos locales'
+                      : `Capas (${tablero.piezas.length})`}
               </span>
               <button
                 type="button"
@@ -979,21 +1237,25 @@ export function EditorApp() {
           <div
             role="group"
             aria-label="Secciones del editor"
-            className="grid grid-cols-3 gap-1 rounded-lg bg-[var(--color-superficie-alt)] p-1"
+            className="grid grid-cols-4 gap-1 rounded-lg bg-[var(--color-superficie-alt)] p-1"
           >
             {(
               [
                 ['texto', 'Texto'],
                 ['estilo', 'Estilo'],
                 ['capas', `Capas (${tablero.piezas.length})`],
+                ['proyecto', 'Datos'],
               ] as const
             ).map(([id, etiqueta]) => (
               <button
                 key={id}
                 type="button"
                 aria-pressed={seccionEscritorio === id}
-                onClick={() => setSeccionEscritorio(id)}
-                className={`min-h-[38px] rounded-md px-2 py-1.5 text-sm font-medium transition-colors ${
+                onClick={() => {
+                  setSeccionEscritorio(id);
+                  setConfirmandoBorrado(false);
+                }}
+                className={`min-h-[38px] rounded-md px-1.5 py-1.5 text-xs font-medium transition-colors ${
                   seccionEscritorio === id
                     ? 'bg-[var(--color-superficie)] text-[var(--color-tinta)] shadow-xs'
                     : 'text-[var(--color-tinta-suave)]'
