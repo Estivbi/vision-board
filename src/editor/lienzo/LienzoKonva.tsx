@@ -254,14 +254,17 @@ export function LienzoKonva({
     estadoPrevio: Tablero;
   } | null>(null);
 
-  const [anchoContenedor, setAnchoContenedor] = useState(320);
+  const [tamanoContenedor, setTamanoContenedor] = useState({ ancho: 320, alto: 460 });
 
   useEffect(() => {
     const elemento = contenedorRef.current;
     if (!elemento) return;
     const actualizar = () => {
       const ancho = elemento.clientWidth;
-      if (ancho > 0) setAnchoContenedor(ancho);
+      const alto = elemento.clientHeight;
+      if (ancho > 0 && alto > 0) {
+        setTamanoContenedor({ ancho, alto });
+      }
     };
     actualizar();
     const observador = new ResizeObserver(actualizar);
@@ -283,13 +286,13 @@ export function LienzoKonva({
     transformer.getLayer()?.batchDraw();
   }, [piezaSeleccionada, tablero.piezas]);
 
-  // Escala uniforme del lienzo real (ej. 1170×2532) al hueco visible en pantalla.
-  const alturaMaxima = 620;
-  const escalaPorAncho = anchoContenedor / formato.ancho;
-  const escalaPorAlto = alturaMaxima / formato.alto;
+  // Escala uniforme del lienzo real (ej. 1170×2532) al espacio libre exacto
+  // (ancho y alto), garantizando que el tablero entero se vea sin scroll en móvil.
+  const escalaPorAncho = tamanoContenedor.ancho / formato.ancho;
+  const escalaPorAlto = tamanoContenedor.alto / formato.alto;
   const escala = Math.min(escalaPorAncho, escalaPorAlto, 1);
-  const anchoVisual = Math.max(160, Math.round(formato.ancho * escala));
-  const altoVisual = Math.max(160, Math.round(formato.alto * escala));
+  const anchoVisual = Math.max(120, Math.floor(formato.ancho * escala));
+  const altoVisual = Math.max(120, Math.floor(formato.alto * escala));
 
   const { zonaReloj, zonaInferior } = calcularZonaSegura(formato, {
     mantenerZonaReloj: tablero.mantenerZonaReloj,
@@ -357,9 +360,9 @@ export function LienzoKonva({
   };
 
   return (
-    <div ref={contenedorRef} className="flex w-full items-center justify-center">
+    <div ref={contenedorRef} className="flex h-full w-full items-center justify-center">
       <div
-        className="overflow-hidden rounded-[28px] border border-[var(--color-borde)] shadow-[0_18px_40px_rgb(30_27_24_/_0.14)]"
+        className="overflow-hidden rounded-[24px] border border-[var(--color-borde)] shadow-[0_14px_32px_rgb(30_27_24_/_0.14)]"
         style={{ width: anchoVisual, height: altoVisual }}
       >
         <Stage
