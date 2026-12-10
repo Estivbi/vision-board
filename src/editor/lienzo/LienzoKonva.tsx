@@ -19,6 +19,7 @@ import type {
   Plantilla,
   Tablero,
 } from '../composicion/tipos';
+import { DOMINIO_MARCA_AGUA, RUTA_CORTA_MARCA_AGUA } from '../exportacion/constantes';
 import { calcularZonaSegura } from '../exportacion/zonaSegura';
 
 export interface CambioTransformacion {
@@ -605,7 +606,7 @@ export function LienzoKonva({
 
             {/* Referencia discreta de banda inferior (la marca de agua real se aplica al exportar) */}
             <Text
-              text="visionboard.app/m"
+              text={`${DOMINIO_MARCA_AGUA}${RUTA_CORTA_MARCA_AGUA}`}
               x={0}
               y={zonaInferior.y + Math.round(zonaInferior.alto * 0.4)}
               width={formato.ancho}
