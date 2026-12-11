@@ -1,15 +1,15 @@
 import {
   DndContext,
   KeyboardSensor,
-  PointerSensor,
+  MouseSensor,
   TouchSensor,
   useDraggable,
   useDroppable,
   useSensor,
   useSensors,
+  type Announcements,
   type DragEndEvent,
 } from '@dnd-kit/core';
-import { CSS } from '@dnd-kit/utilities';
 import { useState } from 'react';
 import { AREAS_VIDA } from '../composicion/plantillas';
 import type { AreaVida, Paleta } from '../composicion/tipos';
@@ -28,6 +28,7 @@ interface PlanificadorAnualProps {
   readonly mesActivo: NumeroMes;
   readonly paleta: Paleta;
   readonly urlsImagenes: Readonly<Record<string, string>>;
+  readonly idsImagenesActivasTablero: readonly string[];
   readonly onCambiarMesActivo: (mes: NumeroMes) => void;
   readonly onAnadirMeta: (titulo: string, mes: NumeroMes, area: AreaVida) => void;
   readonly onMoverMeta: (metaId: string, mesDestino: NumeroMes) => void;
@@ -40,29 +41,38 @@ function nombreArea(id: AreaVida): string {
   return AREAS_VIDA.find((a) => a.id === id)?.nombre ?? id;
 }
 
+function nombreMesDesdeDroppableId(id: string | number | undefined): string {
+  if (!id) return '';
+  const numero = Number(String(id).replace('mes-', ''));
+  return esNumeroMes(numero) ? MESES_ANO[numero - 1]!.nombre : '';
+}
+
 function TarjetaMeta({
   meta,
   urlImagen,
-  compacta,
+  mostrarAsaArrastre,
   onMover,
   onAlternar,
   onEliminar,
 }: {
   readonly meta: MetaMensual;
   readonly urlImagen: string | undefined;
-  readonly compacta: boolean;
+  readonly mostrarAsaArrastre: boolean;
   readonly onMover: (mesDestino: NumeroMes) => void;
   readonly onAlternar: () => void;
   readonly onEliminar: () => void;
 }) {
   const { attributes, listeners, setNodeRef, transform, isDragging } = useDraggable({
     id: meta.id,
+    disabled: !mostrarAsaArrastre,
   });
 
-  const estilo = {
-    transform: CSS.Translate.toString(transform),
-    opacity: isDragging ? 0.6 : 1,
-  };
+  const estilo = transform
+    ? {
+        transform: `translate3d(${Math.round(transform.x)}px, ${Math.round(transform.y)}px, 0)`,
+        opacity: isDragging ? 0.6 : 1,
+      }
+    : undefined;
 
   return (
     <li
@@ -71,16 +81,18 @@ function TarjetaMeta({
       className="flex flex-col gap-2 rounded-xl border border-[var(--color-borde)] bg-[var(--color-superficie)] p-2.5 shadow-xs"
     >
       <div className="flex items-start gap-2">
-        <button
-          type="button"
-          {...listeners}
-          {...attributes}
-          aria-label={`Arrastrar meta ${meta.titulo}`}
-          title="Arrastrar a otro mes"
-          className="mt-0.5 flex h-7 w-6 shrink-0 cursor-grab items-center justify-center rounded border border-[var(--color-borde)] bg-[var(--color-fondo)] text-xs text-[var(--color-tinta-suave)] active:cursor-grabbing"
-        >
-          ⋮⋮
-        </button>
+        {mostrarAsaArrastre && (
+          <button
+            type="button"
+            {...listeners}
+            {...attributes}
+            aria-label={`Arrastrar meta ${meta.titulo}`}
+            title="Arrastrar a otro mes"
+            className="mt-0.5 flex h-9 w-8 shrink-0 touch-none cursor-grab items-center justify-center rounded border border-[var(--color-borde)] bg-[var(--color-fondo)] text-xs text-[var(--color-tinta-suave)] active:cursor-grabbing"
+          >
+            ⋮⋮
+          </button>
+        )}
 
         <input
           type="checkbox"
@@ -114,7 +126,7 @@ function TarjetaMeta({
 
       <div className="flex items-center justify-between gap-2 border-t border-[var(--color-borde)] pt-2">
         <label className="flex items-center gap-1.5 text-[11px] text-[var(--color-tinta-suave)]">
-          <span className={compacta ? 'sr-only' : ''}>Mover a</span>
+          <span className={mostrarAsaArrastre ? 'sr-only' : ''}>Mover a</span>
           <select
             aria-label={`Mover ${meta.titulo} a otro mes`}
             value={meta.mes}
@@ -122,7 +134,7 @@ function TarjetaMeta({
               const nuevoMes = Number(e.target.value);
               if (esNumeroMes(nuevoMes)) onMover(nuevoMes);
             }}
-            className="rounded border border-[var(--color-borde)] bg-[var(--color-fondo)] px-1.5 py-1 text-[11px] text-[var(--color-tinta)]"
+            className="min-h-[32px] rounded border border-[var(--color-borde)] bg-[var(--color-fondo)] px-1.5 py-1 text-[11px] text-[var(--color-tinta)]"
           >
             {MESES_ANO.map((m) => (
               <option key={m.numero} value={m.numero}>
@@ -136,7 +148,7 @@ function TarjetaMeta({
           type="button"
           onClick={onEliminar}
           aria-label={`Eliminar meta ${meta.titulo}`}
-          className="rounded px-2 py-1 text-[11px] text-[var(--color-acento)] hover:bg-[var(--color-superficie-alt)]"
+          className="min-h-[32px] rounded px-2 py-1 text-[11px] text-[var(--color-acento)] hover:bg-[var(--color-superficie-alt)]"
         >
           Quitar
         </button>
@@ -186,7 +198,7 @@ function ColumnaMes({
           onClick={onAbrirMes}
           className="text-left font-[family-name:var(--font-serif-editorial)] text-base hover:underline"
         >
-          <span className="mr-1.5 font-[family-name:var(--font-mono-editorial)] text-[10px] text-[var(--color-acento)]">
+          <span className="mr-1.5 font-[family-name:var(--font-mono-editorial)] text-[11px] text-[var(--color-tinta-suave)]">
             {corto}
           </span>
           {nombre}
@@ -205,7 +217,7 @@ function ColumnaMes({
               key={meta.id}
               meta={meta}
               urlImagen={meta.imagenId ? urlsImagenes[meta.imagenId] : undefined}
-              compacta
+              mostrarAsaArrastre
               onMover={(mesDest) => onMover(meta.id, mesDest)}
               onAlternar={() => onAlternar(meta.id)}
               onEliminar={() => onEliminar(meta.id)}
@@ -219,14 +231,15 @@ function ColumnaMes({
 
 /**
  * Planificador anual interactivo en DOM con arrastrar y soltar accesible
- * (`@dnd-kit/core`: ratón, táctil y teclado), vista mes a mes para móvil,
- * vista del año de 12 mosaicos y exportación de fondo de mes o de año.
+ * (`@dnd-kit/core`: MouseSensor + TouchSensor con delay + KeyboardSensor y
+ * anuncios en español), vista mes a mes, vista del año y exportación de fondos.
  */
 export function PlanificadorAnual({
   plan,
   mesActivo,
   paleta,
   urlsImagenes,
+  idsImagenesActivasTablero,
   onCambiarMesActivo,
   onAnadirMeta,
   onMoverMeta,
@@ -238,9 +251,10 @@ export function PlanificadorAnual({
   const [tituloNuevo, setTituloNuevo] = useState('');
   const [areaNueva, setAreaNueva] = useState<AreaVida>('salud');
   const [exportando, setExportando] = useState(false);
+  const [errorExport, setErrorExport] = useState<string | null>(null);
 
   const sensors = useSensors(
-    useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
+    useSensor(MouseSensor, { activationConstraint: { distance: 6 } }),
     useSensor(TouchSensor, { activationConstraint: { delay: 180, tolerance: 8 } }),
     useSensor(KeyboardSensor),
   );
@@ -248,6 +262,30 @@ export function PlanificadorAnual({
   const progreso = calcularProgresoAnual(plan);
   const defMesActivo = MESES_ANO[mesActivo - 1]!;
   const metasMesActivo = plan.metas.filter((m) => m.mes === mesActivo);
+
+  const tituloPorId = (id: string | number) =>
+    plan.metas.find((m) => m.id === String(id))?.titulo ?? 'la meta';
+
+  const anunciosEs: Announcements = {
+    onDragStart({ active }) {
+      return `Arrastrando ${tituloPorId(active.id)}. Usa las flechas para elegir un mes y espacio para soltar.`;
+    },
+    onDragOver({ active, over }) {
+      const mes = nombreMesDesdeDroppableId(over?.id);
+      return mes
+        ? `${tituloPorId(active.id)} sobre ${mes}.`
+        : `${tituloPorId(active.id)} fuera de los meses.`;
+    },
+    onDragEnd({ active, over }) {
+      const mes = nombreMesDesdeDroppableId(over?.id);
+      return mes
+        ? `${tituloPorId(active.id)} colocada en ${mes}.`
+        : `Movimiento cancelado para ${tituloPorId(active.id)}.`;
+    },
+    onDragCancel({ active }) {
+      return `Se canceló el arrastre de ${tituloPorId(active.id)}.`;
+    },
+  };
 
   const manejarDragEnd = (event: DragEndEvent) => {
     const { active, over } = event;
@@ -265,16 +303,20 @@ export function PlanificadorAnual({
 
   const manejarExportarMes = async () => {
     setExportando(true);
+    setErrorExport(null);
     try {
       const estado = await exportarYCompartirFondoMes({
         plan,
         mes: mesActivo,
         paleta,
         urlsImagenes,
+        idsImagenesActivasTablero,
       });
       if (estado !== 'cancelado') {
         onAnunciar(`Fondo de ${defMesActivo.nombre} generado en tu dispositivo.`);
       }
+    } catch {
+      setErrorExport('No se pudo generar el fondo del mes. Inténtalo de nuevo.');
     } finally {
       setExportando(false);
     }
@@ -282,11 +324,14 @@ export function PlanificadorAnual({
 
   const manejarExportarAno = async () => {
     setExportando(true);
+    setErrorExport(null);
     try {
       const estado = await exportarYCompartirFondoAno({ plan, paleta });
       if (estado !== 'cancelado') {
         onAnunciar(`Fondo anual ${plan.ano} generado en tu dispositivo.`);
       }
+    } catch {
+      setErrorExport('No se pudo generar el fondo del año. Inténtalo de nuevo.');
     } finally {
       setExportando(false);
     }
@@ -294,7 +339,6 @@ export function PlanificadorAnual({
 
   return (
     <div className="flex flex-1 flex-col gap-4 overflow-y-auto px-3 py-4 lg:px-0 lg:py-0">
-      {/* Cabecera del planificador + progreso del año */}
       <section className="flex flex-col gap-3 rounded-2xl border border-[var(--color-borde)] bg-[var(--color-superficie)] p-4 shadow-xs">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
@@ -316,7 +360,7 @@ export function PlanificadorAnual({
                 type="button"
                 aria-pressed={vista === 'mes'}
                 onClick={() => setVista('mes')}
-                className={`min-h-[34px] rounded-md px-3 text-xs font-medium ${
+                className={`min-h-[36px] rounded-md px-3 text-xs font-medium ${
                   vista === 'mes'
                     ? 'bg-[var(--color-superficie)] text-[var(--color-tinta)] shadow-xs'
                     : 'text-[var(--color-tinta-suave)]'
@@ -328,7 +372,7 @@ export function PlanificadorAnual({
                 type="button"
                 aria-pressed={vista === 'ano'}
                 onClick={() => setVista('ano')}
-                className={`min-h-[34px] rounded-md px-3 text-xs font-medium ${
+                className={`min-h-[36px] rounded-md px-3 text-xs font-medium ${
                   vista === 'ano'
                     ? 'bg-[var(--color-superficie)] text-[var(--color-tinta)] shadow-xs'
                     : 'text-[var(--color-tinta-suave)]'
@@ -342,7 +386,7 @@ export function PlanificadorAnual({
               type="button"
               disabled={exportando}
               onClick={() => void manejarExportarMes()}
-              className="min-h-[36px] rounded-md border border-[var(--color-borde)] bg-[var(--color-fondo)] px-3 text-xs font-medium disabled:opacity-40"
+              className="min-h-[38px] rounded-md border border-[var(--color-borde)] bg-[var(--color-fondo)] px-3 text-xs font-medium disabled:opacity-40"
             >
               Fondo de {defMesActivo.nombre}
             </button>
@@ -350,14 +394,19 @@ export function PlanificadorAnual({
               type="button"
               disabled={exportando}
               onClick={() => void manejarExportarAno()}
-              className="min-h-[36px] rounded-md bg-[var(--color-acento)] px-3 text-xs font-medium text-white hover:bg-[var(--color-acento-hover)] disabled:opacity-40"
+              className="min-h-[38px] rounded-md bg-[var(--color-acento)] px-3 text-xs font-medium text-white hover:bg-[var(--color-acento-hover)] disabled:opacity-40"
             >
               Fondo del año
             </button>
           </div>
         </div>
 
-        {/* Barra de progreso */}
+        {errorExport && (
+          <p role="alert" className="text-xs text-[var(--color-acento)]">
+            {errorExport}
+          </p>
+        )}
+
         <div
           role="progressbar"
           aria-valuenow={progreso.porcentaje}
@@ -372,7 +421,6 @@ export function PlanificadorAnual({
           />
         </div>
 
-        {/* Formulario rápido para añadir una meta */}
         <form
           className="grid grid-cols-1 gap-2 sm:grid-cols-[minmax(0,1fr)_140px_130px_auto]"
           onSubmit={(e) => {
@@ -388,6 +436,7 @@ export function PlanificadorAnual({
           <input
             id="nueva-meta-titulo"
             type="text"
+            maxLength={100}
             value={tituloNuevo}
             onChange={(e) => setTituloNuevo(e.target.value)}
             placeholder={`Añadir meta para ${defMesActivo.nombre}…`}
@@ -432,7 +481,17 @@ export function PlanificadorAnual({
         </form>
       </section>
 
-      <DndContext sensors={sensors} onDragEnd={manejarDragEnd}>
+      <DndContext
+        sensors={sensors}
+        onDragEnd={manejarDragEnd}
+        accessibility={{
+          announcements: anunciosEs,
+          screenReaderInstructions: {
+            draggable:
+              'Para mover una meta entre meses, pulsa espacio, elige un mes con las flechas y vuelve a pulsar espacio para soltar.',
+          },
+        }}
+      >
         {vista === 'mes' ? (
           <section className="flex flex-col gap-3 rounded-2xl border border-[var(--color-borde)] bg-[var(--color-superficie)] p-4">
             <div className="flex items-center justify-between">
@@ -441,7 +500,7 @@ export function PlanificadorAnual({
                 onClick={() =>
                   onCambiarMesActivo((mesActivo === 1 ? 12 : mesActivo - 1) as NumeroMes)
                 }
-                className="min-h-[36px] rounded-md border border-[var(--color-borde)] px-3 text-xs"
+                className="min-h-[38px] rounded-md border border-[var(--color-borde)] px-3 text-xs"
               >
                 ← Anterior
               </button>
@@ -453,7 +512,7 @@ export function PlanificadorAnual({
                 onClick={() =>
                   onCambiarMesActivo((mesActivo === 12 ? 1 : mesActivo + 1) as NumeroMes)
                 }
-                className="min-h-[36px] rounded-md border border-[var(--color-borde)] px-3 text-xs"
+                className="min-h-[38px] rounded-md border border-[var(--color-borde)] px-3 text-xs"
               >
                 Siguiente →
               </button>
@@ -471,7 +530,7 @@ export function PlanificadorAnual({
                     key={meta.id}
                     meta={meta}
                     urlImagen={meta.imagenId ? urlsImagenes[meta.imagenId] : undefined}
-                    compacta={false}
+                    mostrarAsaArrastre={false}
                     onMover={(mesDest) => {
                       onMoverMeta(meta.id, mesDest);
                       onAnunciar(`Meta movida a ${MESES_ANO[mesDest - 1]?.nombre}.`);

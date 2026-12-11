@@ -118,6 +118,7 @@ export function EditorApp() {
 
   const tablero = estado.presente;
   const tableroInicialRef = useRef(tablero);
+  const planInicialRef = useRef(planAnual);
 
   // Carga de Blobs desde IndexedDB y registro del Service Worker PWA.
   useEffect(() => {
@@ -132,7 +133,10 @@ export function EditorApp() {
         }
         setUrlsImagenes(urls);
         setEstadoGuardado('guardado');
-        limpiarImagenesHuerfanasLocales(tableroInicialRef.current).catch(() => {
+        const idsPlan = planInicialRef.current.metas
+          .map((m) => m.imagenId)
+          .filter((id): id is string => Boolean(id));
+        limpiarImagenesHuerfanasLocales(tableroInicialRef.current, idsPlan).catch(() => {
           // Limpieza no crítica; ignoramos fallos transitorios de IDB.
         });
       } catch {
@@ -269,7 +273,7 @@ export function EditorApp() {
 
   useEffect(() => {
     const manejarPaste = (e: ClipboardEvent) => {
-      if (modalExportarAbierto) return;
+      if (modalExportarAbierto || modoVista !== 'tablero') return;
       const items = e.clipboardData?.files;
       if (items && items.length > 0) {
         void importarArchivos(items);
@@ -277,7 +281,7 @@ export function EditorApp() {
     };
 
     const manejarTecladoGlobal = (e: KeyboardEvent) => {
-      if (modalExportarAbierto) return;
+      if (modalExportarAbierto || modoVista !== 'tablero') return;
       const objetivo = e.target as HTMLElement | null;
       const estaEnCampo =
         objetivo?.tagName === 'INPUT' ||
@@ -311,9 +315,13 @@ export function EditorApp() {
       window.removeEventListener('paste', manejarPaste);
       window.removeEventListener('keydown', manejarTecladoGlobal);
     };
-  }, [importarArchivos, modalExportarAbierto]);
+  }, [importarArchivos, modalExportarAbierto, modoVista]);
 
-  const anadirTexto = (contenido: string, variante: 'titulo' | 'cita' | 'etiqueta' = 'cita') => {
+  const anadirTexto = (
+    contenido: string,
+    variante: 'titulo' | 'cita' | 'etiqueta' = 'cita',
+    area?: AreaVida,
+  ) => {
     const limpio = contenido.trim();
     if (!limpio) return;
     const ancho = Math.round(areaUtil.ancho * 0.78);
@@ -328,6 +336,7 @@ export function EditorApp() {
         tipo: 'texto',
         contenido: limpio,
         variante,
+        ...(area ? { area } : {}),
         x: hueco.x,
         y: hueco.y,
         ancho: hueco.ancho,
@@ -436,8 +445,9 @@ export function EditorApp() {
       timerGuardadoRef.current = null;
     }
     try {
-      await borrarTodosLosDatosLocales();
+      // Borramos el planificador antes del await de IndexedDB para no dejar datos a medias si IDB falla.
       borrarPlanLocal();
+      await borrarTodosLosDatosLocales();
       for (const url of Object.values(urlsRef.current)) {
         URL.revokeObjectURL(url);
       }
@@ -519,7 +529,7 @@ export function EditorApp() {
                 <li key={frase}>
                   <button
                     type="button"
-                    onClick={() => anadirTexto(frase, 'cita')}
+                    onClick={() => anadirTexto(frase, 'cita', areaActiva)}
                     className="w-full rounded-md border border-[var(--color-borde)] bg-[var(--color-fondo)] px-2.5 py-2 text-left text-xs hover:bg-[var(--color-superficie-alt)]"
                   >
                     + {frase}
@@ -657,7 +667,8 @@ export function EditorApp() {
             ) : (
               <div className="flex flex-col gap-2 rounded-lg border border-[var(--color-acento)] bg-[var(--color-fondo)] p-2.5">
                 <p className="text-xs text-[var(--color-tinta)]">
-                  Se eliminarán el tablero y todas las fotos guardadas en este navegador.
+                  Se eliminarán el tablero, las fotos y las metas del planificador guardadas en este
+                  navegador.
                 </p>
                 <div className="grid grid-cols-2 gap-2">
                   <button
@@ -1129,59 +1140,61 @@ export function EditorApp() {
           </div>
         </div>
 
-        <div className="flex shrink-0 items-center gap-1.5 lg:gap-2">
-          <button
-            type="button"
-            aria-pressed={panelMovilAbierto === 'proyecto'}
-            onClick={() => alternarPanelMovil('proyecto')}
-            className="min-h-[36px] rounded-md border border-[var(--color-borde)] bg-[var(--color-fondo)] px-2.5 text-xs lg:hidden"
-          >
-            Datos
-          </button>
-          <button
-            type="button"
-            disabled={estado.pasado.length === 0}
-            onClick={() => {
-              dispatch({ tipo: 'DESHACER' });
-              setAnuncio('Cambio deshecho.');
-            }}
-            aria-label="Deshacer"
-            className="min-h-[36px] rounded-md border border-[var(--color-borde)] bg-[var(--color-fondo)] px-2.5 text-xs disabled:opacity-40 lg:px-3 lg:text-sm"
-          >
-            ↶ <span className="hidden sm:inline">Deshacer</span>
-          </button>
-          <button
-            type="button"
-            disabled={estado.futuro.length === 0}
-            onClick={() => {
-              dispatch({ tipo: 'REHACER' });
-              setAnuncio('Cambio rehecho.');
-            }}
-            aria-label="Rehacer"
-            className="min-h-[36px] rounded-md border border-[var(--color-borde)] bg-[var(--color-fondo)] px-2.5 text-xs disabled:opacity-40 lg:px-3 lg:text-sm"
-          >
-            ↷ <span className="hidden sm:inline">Rehacer</span>
-          </button>
-          <button
-            type="button"
-            disabled={tablero.piezas.length === 0}
-            onClick={() => {
-              dispatch({ tipo: 'RECOMPONER' });
-              setAnuncio('Piezas reorganizadas con composición automática.');
-            }}
-            className="min-h-[36px] rounded-md border border-[var(--color-borde)] bg-[var(--color-fondo)] px-2.5 text-xs font-medium disabled:opacity-40 lg:px-3 lg:text-sm"
-          >
-            Recomponer
-          </button>
-          <button
-            ref={botonExportarRef}
-            type="button"
-            onClick={() => setModalExportarAbierto(true)}
-            className="min-h-[36px] rounded-md bg-[var(--color-acento)] px-3 text-xs font-medium text-white hover:bg-[var(--color-acento-hover)] lg:px-3.5 lg:text-sm"
-          >
-            Exportar
-          </button>
-        </div>
+        {modoVista === 'tablero' && (
+          <div className="flex shrink-0 items-center gap-1.5 lg:gap-2">
+            <button
+              type="button"
+              aria-pressed={panelMovilAbierto === 'proyecto'}
+              onClick={() => alternarPanelMovil('proyecto')}
+              className="min-h-[36px] rounded-md border border-[var(--color-borde)] bg-[var(--color-fondo)] px-2.5 text-xs lg:hidden"
+            >
+              Datos
+            </button>
+            <button
+              type="button"
+              disabled={estado.pasado.length === 0}
+              onClick={() => {
+                dispatch({ tipo: 'DESHACER' });
+                setAnuncio('Cambio deshecho.');
+              }}
+              aria-label="Deshacer"
+              className="min-h-[36px] rounded-md border border-[var(--color-borde)] bg-[var(--color-fondo)] px-2.5 text-xs disabled:opacity-40 lg:px-3 lg:text-sm"
+            >
+              ↶ <span className="hidden sm:inline">Deshacer</span>
+            </button>
+            <button
+              type="button"
+              disabled={estado.futuro.length === 0}
+              onClick={() => {
+                dispatch({ tipo: 'REHACER' });
+                setAnuncio('Cambio rehecho.');
+              }}
+              aria-label="Rehacer"
+              className="min-h-[36px] rounded-md border border-[var(--color-borde)] bg-[var(--color-fondo)] px-2.5 text-xs disabled:opacity-40 lg:px-3 lg:text-sm"
+            >
+              ↷ <span className="hidden sm:inline">Rehacer</span>
+            </button>
+            <button
+              type="button"
+              disabled={tablero.piezas.length === 0}
+              onClick={() => {
+                dispatch({ tipo: 'RECOMPONER' });
+                setAnuncio('Piezas reorganizadas con composición automática.');
+              }}
+              className="min-h-[36px] rounded-md border border-[var(--color-borde)] bg-[var(--color-fondo)] px-2.5 text-xs font-medium disabled:opacity-40 lg:px-3 lg:text-sm"
+            >
+              Recomponer
+            </button>
+            <button
+              ref={botonExportarRef}
+              type="button"
+              onClick={() => setModalExportarAbierto(true)}
+              className="min-h-[36px] rounded-md bg-[var(--color-acento)] px-3 text-xs font-medium text-white hover:bg-[var(--color-acento-hover)] lg:px-3.5 lg:text-sm"
+            >
+              Exportar
+            </button>
+          </div>
+        )}
       </header>
 
       {(mensajeError || estadoGuardado === 'error') && (
@@ -1201,6 +1214,9 @@ export function EditorApp() {
           mesActivo={mesActivoPlan}
           paleta={paleta}
           urlsImagenes={urlsImagenes}
+          idsImagenesActivasTablero={tablero.piezas
+            .filter((p): p is Extract<Pieza, { tipo: 'imagen' }> => p.tipo === 'imagen')
+            .map((p) => p.imagenId)}
           onCambiarMesActivo={setMesActivoPlan}
           onAnadirMeta={(titulo, mes, area) => {
             setPlanAnual((prev) =>

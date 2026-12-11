@@ -147,8 +147,9 @@ describe('esquemaLocal · limpieza de imágenes huérfanas', () => {
     };
 
     const huerfanas = calcularImagenesHuerfanas(
-      ['img-1', 'img-fondo', 'img-borrada-1', 'img-borrada-2'],
+      ['img-1', 'img-fondo', 'img-meta', 'img-borrada-1', 'img-borrada-2'],
       tablero,
+      ['img-meta'],
     );
     expect(huerfanas).toEqual(['img-borrada-1', 'img-borrada-2']);
   });

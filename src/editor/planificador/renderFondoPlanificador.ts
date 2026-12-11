@@ -17,6 +17,29 @@ function cargarImagen(url: string): Promise<HTMLImageElement | null> {
   });
 }
 
+/**
+ * Recorta un texto con elipsis (`…`) para que quepa en `anchoMaximo` sin
+ * deformar ni comprimir los glifos horizontalmente.
+ */
+function truncarTextoCanvas(
+  ctx: CanvasRenderingContext2D,
+  texto: string,
+  anchoMaximo: number,
+): string {
+  if (ctx.measureText(texto).width <= anchoMaximo) return texto;
+  let inicio = 0;
+  let fin = texto.length;
+  while (inicio < fin) {
+    const medio = Math.ceil((inicio + fin) / 2);
+    if (ctx.measureText(`${texto.slice(0, medio)}…`).width <= anchoMaximo) {
+      inicio = medio;
+    } else {
+      fin = medio - 1;
+    }
+  }
+  return `${texto.slice(0, Math.max(1, inicio)).trimEnd()}…`;
+}
+
 function dibujarMarcaAgua(
   ctx: CanvasRenderingContext2D,
   formato: NonNullable<ReturnType<typeof obtenerFormatoPorId>>,
@@ -49,15 +72,16 @@ function canvasABlobPng(canvas: HTMLCanvasElement): Promise<Blob> {
 /**
  * Genera el fondo de pantalla de bloqueo (1170 × 2532) de un mes concreto:
  * respeta la zona superior del reloj (27 %), muestra una foto asociada opcional
- * y las metas del mes con estética editorial + marca de agua discreta sin EXIF.
+ * (solo de metas o piezas activas del tablero) y las metas del mes sin deformar texto.
  */
 export async function renderizarFondoMes(params: {
   readonly plan: PlanAnual;
   readonly mes: NumeroMes;
   readonly paleta: Paleta;
   readonly urlsImagenes: Readonly<Record<string, string>>;
+  readonly idsImagenesActivasTablero: readonly string[];
 }): Promise<ResultadoExportacion> {
-  const { plan, mes, paleta, urlsImagenes } = params;
+  const { plan, mes, paleta, urlsImagenes, idsImagenesActivasTablero } = params;
   const formato = obtenerFormatoPorId('movil-iphone')!;
   const { areaUtil } = calcularZonaSegura(formato, { mantenerZonaReloj: true });
   const defMes = MESES_ANO[mes - 1]!;
@@ -75,7 +99,6 @@ export async function renderizarFondoMes(params: {
 
     let cursorY = areaUtil.y + 16;
 
-    // Cabecera editorial del mes
     ctx.fillStyle = paleta.acento;
     ctx.font = '26px ui-monospace, SFMono-Regular, Menlo, monospace';
     ctx.textAlign = 'left';
@@ -96,10 +119,11 @@ export async function renderizarFondoMes(params: {
     ctx.stroke();
     cursorY += 36;
 
-    // Foto destacada del mes (primera meta con imagen o primera foto disponible del tablero)
+    // Solo usa fotos referenciadas por metas del mes o que sigan activas en el tablero.
     const imagenId =
       metasMes.find((m) => m.imagenId && urlsImagenes[m.imagenId])?.imagenId ??
-      Object.keys(urlsImagenes)[0];
+      idsImagenesActivasTablero.find((id) => Boolean(urlsImagenes[id]));
+
     if (imagenId && urlsImagenes[imagenId]) {
       const img = await cargarImagen(urlsImagenes[imagenId]!);
       if (img && img.naturalWidth > 0 && img.naturalHeight > 0) {
@@ -121,35 +145,50 @@ export async function renderizarFondoMes(params: {
       }
     }
 
-    // Lista editorial de metas del mes
     if (metasMes.length === 0) {
       ctx.fillStyle = paleta.tintaSuave;
       ctx.font = 'italic 38px Georgia, serif';
       ctx.fillText('Un mes con espacio para decidir a tu ritmo.', areaUtil.x, cursorY);
     } else {
-      const maxVisibles = Math.min(metasMes.length, 8);
+      const alturaFila = 112;
+      const espacioRestante = areaUtil.y + areaUtil.alto - cursorY - 40;
+      const maxVisibles = Math.max(
+        1,
+        Math.min(metasMes.length, Math.floor(espacioRestante / alturaFila)),
+      );
+
       for (let i = 0; i < maxVisibles; i++) {
         const meta = metasMes[i]!;
-        const yFila = cursorY + i * 116;
-        if (yFila + 96 > areaUtil.y + areaUtil.alto) break;
+        const yFila = cursorY + i * alturaFila;
 
         ctx.fillStyle = paleta.superficie;
         ctx.strokeStyle = paleta.borde;
         ctx.lineWidth = 2;
         ctx.beginPath();
-        ctx.roundRect(areaUtil.x, yFila, areaUtil.ancho, 94, 14);
+        ctx.roundRect(areaUtil.x, yFila, areaUtil.ancho, 92, 14);
         ctx.fill();
         ctx.stroke();
 
-        // Indicador de completada
         ctx.fillStyle = meta.completada ? paleta.acento : paleta.tintaSuave;
         ctx.font = '32px ui-sans-serif, -apple-system, sans-serif';
         ctx.textBaseline = 'middle';
-        ctx.fillText(meta.completada ? '✓' : '○', areaUtil.x + 28, yFila + 47);
+        ctx.fillText(meta.completada ? '✓' : '○', areaUtil.x + 28, yFila + 46);
 
         ctx.fillStyle = meta.completada ? paleta.tintaSuave : paleta.tinta;
         ctx.font = '34px Georgia, serif';
-        ctx.fillText(meta.titulo, areaUtil.x + 78, yFila + 47, areaUtil.ancho - 108);
+        const tituloAjustado = truncarTextoCanvas(ctx, meta.titulo, areaUtil.ancho - 110);
+        ctx.fillText(tituloAjustado, areaUtil.x + 78, yFila + 46);
+      }
+
+      if (metasMes.length > maxVisibles) {
+        ctx.fillStyle = paleta.tintaSuave;
+        ctx.font = '24px ui-monospace, SFMono-Regular, Menlo, monospace';
+        ctx.textBaseline = 'top';
+        ctx.fillText(
+          `+${metasMes.length - maxVisibles} más`,
+          areaUtil.x + 12,
+          cursorY + maxVisibles * alturaFila + 6,
+        );
       }
     }
 
@@ -231,12 +270,13 @@ export async function renderizarFondoAno(params: {
         ctx.fillStyle = meta.completada ? paleta.tintaSuave : paleta.tinta;
         ctx.font = '24px ui-sans-serif, -apple-system, sans-serif';
         const prefijo = meta.completada ? '✓ ' : '· ';
-        ctx.fillText(`${prefijo}${meta.titulo}`, x + 18, y + 58 + j * 42, anchoCelda - 34);
+        const lineaAjustada = truncarTextoCanvas(ctx, `${prefijo}${meta.titulo}`, anchoCelda - 36);
+        ctx.fillText(lineaAjustada, x + 18, y + 58 + j * 42);
       }
 
       if (metasMes.length > maxPorCelda) {
         ctx.fillStyle = paleta.tintaSuave;
-        ctx.font = '20px ui-monospace, Menlo, monospace';
+        ctx.font = '20px ui-monospace, SFMono-Regular, Menlo, monospace';
         ctx.fillText(`+${metasMes.length - maxPorCelda} más`, x + 18, y + altoCelda - 36);
       }
     }
@@ -261,6 +301,7 @@ export async function exportarYCompartirFondoMes(params: {
   readonly mes: NumeroMes;
   readonly paleta: Paleta;
   readonly urlsImagenes: Readonly<Record<string, string>>;
+  readonly idsImagenesActivasTablero: readonly string[];
 }): Promise<'compartido' | 'descargado' | 'cancelado'> {
   const resultado = await renderizarFondoMes(params);
   return compartirODescargarBlob(resultado.blob, resultado.nombreArchivo, true);

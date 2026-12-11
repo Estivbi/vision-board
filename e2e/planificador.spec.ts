@@ -55,10 +55,18 @@ test('planificador de 12 meses: convertir pieza en meta, mover de mes, persistir
     .check();
   await expect(page.getByText(/1 de 1 metas completadas \(100 %\)/)).toBeVisible();
 
-  // 3. Recargar y confirmar que la meta persiste en Marzo y completada
+  // 3. Recargar y confirmar que la meta persiste en Marzo, con área Viajes y completada
   await page.reload();
   await page.getByRole('button', { name: /Plan \(1\)/ }).click();
   await expect(page.getByText(/1 de 1 metas completadas \(100 %\)/)).toBeVisible();
+  await expect(
+    page.getByRole('combobox', {
+      name: /Mover Conocer la costa en otoño sin prisas a otro mes/,
+    }),
+  ).toHaveValue('3');
+  await expect(
+    page.getByRole('region', { name: 'Mes de Marzo' }).getByText('Viajes', { exact: true }),
+  ).toBeVisible();
 
   // 4. Descargar fondo del mes y fondo del año verificando 1170 x 2532 PNG
   const [descargaMes] = await Promise.all([

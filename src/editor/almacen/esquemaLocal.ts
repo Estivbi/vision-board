@@ -258,13 +258,14 @@ export function parsearArchivoProyecto(textoJson: string): ArchivoProyecto {
 
 /**
  * Devuelve los IDs de imágenes presentes en IndexedDB que ya no están
- * referenciados por ninguna pieza ni por el fondo del tablero.
+ * referenciados por ninguna pieza, el fondo del tablero ni metas del planificador.
  */
 export function calcularImagenesHuerfanas(
   idsAlmacenados: readonly string[],
   tablero: Tablero,
+  idsExtraReferenciados: readonly string[] = [],
 ): string[] {
-  const referenciados = new Set<string>();
+  const referenciados = new Set<string>(idsExtraReferenciados);
   for (const pieza of tablero.piezas) {
     if (pieza.tipo === 'imagen') {
       referenciados.add(pieza.imagenId);

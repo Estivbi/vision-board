@@ -88,10 +88,13 @@ export async function cargarUrlsImagenesLocales(): Promise<Record<string, string
   return mapa;
 }
 
-export async function limpiarImagenesHuerfanasLocales(tablero: Tablero): Promise<void> {
+export async function limpiarImagenesHuerfanasLocales(
+  tablero: Tablero,
+  idsExtraReferenciados: readonly string[] = [],
+): Promise<void> {
   const db = await obtenerDb();
   const claves = await db.getAllKeys(STORE_IMAGENES);
-  const huerfanas = calcularImagenesHuerfanas(claves, tablero);
+  const huerfanas = calcularImagenesHuerfanas(claves, tablero, idsExtraReferenciados);
   if (huerfanas.length === 0) return;
 
   const tx = db.transaction(STORE_IMAGENES, 'readwrite');
