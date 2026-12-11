@@ -83,3 +83,20 @@ test('planificador de 12 meses: convertir pieza en meta, mover de mes, persistir
   const bytesAno = await leerBytesDescarga(descargaAno);
   expect(leerDimensionesPng(bytesAno)).toEqual({ ancho: 1170, alto: 2532 });
 });
+
+test('cabecera móvil (360×800): conmutador Tablero / Plan accesible sin desbordamiento', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 360, height: 800 });
+  await page.goto('/crear');
+
+  const botonPlan = page.getByRole('button', { name: /Plan \(0\)/ });
+  await expect(botonPlan).toBeVisible();
+  const caja = await botonPlan.boundingBox();
+  expect(caja).not.toBeNull();
+  expect(caja!.x).toBeGreaterThanOrEqual(0);
+  expect(caja!.x + caja!.width).toBeLessThanOrEqual(360);
+
+  await botonPlan.click();
+  await expect(page.getByRole('heading', { name: /Planificador/ })).toBeVisible();
+});

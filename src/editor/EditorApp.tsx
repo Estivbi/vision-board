@@ -1046,13 +1046,13 @@ export function EditorApp() {
       className="flex h-[100dvh] w-full flex-col overflow-hidden lg:h-auto lg:gap-4 lg:overflow-visible lg:pb-8"
       onDragOver={(e) => {
         e.preventDefault();
-        setArrastrandoArchivo(true);
+        if (modoVista === 'tablero') setArrastrandoArchivo(true);
       }}
       onDragLeave={() => setArrastrandoArchivo(false)}
       onDrop={(e) => {
         e.preventDefault();
         setArrastrandoArchivo(false);
-        if (e.dataTransfer.files.length > 0) {
+        if (modoVista === 'tablero' && e.dataTransfer.files.length > 0) {
           void importarArchivos(e.dataTransfer.files);
         }
       }}
@@ -1093,51 +1093,49 @@ export function EditorApp() {
         {anuncio}
       </div>
 
-      {/* Barra superior compacta en móvil, amplia en escritorio */}
-      <header className="flex shrink-0 items-center justify-between gap-2 border-b border-[var(--color-borde)] bg-[var(--color-superficie)] px-3 py-2 lg:rounded-xl lg:border lg:px-4 lg:py-3 lg:shadow-xs">
-        <div className="flex min-w-0 items-center gap-3">
-          <div className="min-w-0">
-            <h1 className="truncate font-[family-name:var(--font-serif-editorial)] text-base leading-tight lg:text-2xl">
-              Tu vision board
-            </h1>
-            <p className="hidden text-xs text-[var(--color-tinta-suave)] lg:block">
-              {estadoGuardado === 'error'
-                ? 'Sin guardado automático (modo privado o sin espacio)'
-                : 'Guardado en este dispositivo · tus fotos nunca salen de aquí'}{' '}
-              · {formato.ancho} × {formato.alto}
-            </p>
-          </div>
+      {/* Barra superior compacta en móvil (2 filas limpias), 1 fila en escritorio */}
+      <header className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-[var(--color-borde)] bg-[var(--color-superficie)] px-3 py-2 lg:flex-nowrap lg:rounded-xl lg:border lg:px-4 lg:py-3 lg:shadow-xs">
+        <div className="min-w-0">
+          <h1 className="truncate font-[family-name:var(--font-serif-editorial)] text-base leading-tight lg:text-2xl">
+            Tu vision board
+          </h1>
+          <p className="hidden text-xs text-[var(--color-tinta-suave)] lg:block">
+            {estadoGuardado === 'error'
+              ? 'Sin guardado automático (modo privado o sin espacio)'
+              : 'Guardado en este dispositivo · tus fotos nunca salen de aquí'}{' '}
+            · {formato.ancho} × {formato.alto}
+          </p>
+        </div>
 
-          <div
-            role="group"
-            aria-label="Cambiar entre tablero y planificador"
-            className="inline-flex shrink-0 rounded-lg bg-[var(--color-superficie-alt)] p-0.5"
+        <div
+          role="group"
+          aria-label="Cambiar entre tablero y planificador"
+          className="order-last grid w-full grid-cols-2 rounded-lg bg-[var(--color-superficie-alt)] p-0.5 lg:order-none lg:inline-flex lg:w-auto lg:shrink-0"
+        >
+          <button
+            type="button"
+            aria-pressed={modoVista === 'tablero'}
+            onClick={() => setModoVista('tablero')}
+            className={`min-h-[36px] rounded-md px-2.5 text-xs font-medium ${
+              modoVista === 'tablero'
+                ? 'bg-[var(--color-superficie)] text-[var(--color-tinta)] shadow-xs'
+                : 'text-[var(--color-tinta-suave)]'
+            }`}
           >
-            <button
-              type="button"
-              aria-pressed={modoVista === 'tablero'}
-              onClick={() => setModoVista('tablero')}
-              className={`min-h-[32px] rounded-md px-2.5 text-xs font-medium ${
-                modoVista === 'tablero'
-                  ? 'bg-[var(--color-superficie)] text-[var(--color-tinta)] shadow-xs'
-                  : 'text-[var(--color-tinta-suave)]'
-              }`}
-            >
-              Tablero
-            </button>
-            <button
-              type="button"
-              aria-pressed={modoVista === 'planificador'}
-              onClick={() => setModoVista('planificador')}
-              className={`min-h-[32px] rounded-md px-2.5 text-xs font-medium ${
-                modoVista === 'planificador'
-                  ? 'bg-[var(--color-superficie)] text-[var(--color-tinta)] shadow-xs'
-                  : 'text-[var(--color-tinta-suave)]'
-              }`}
-            >
-              Plan ({planAnual.metas.length})
-            </button>
-          </div>
+            Tablero
+          </button>
+          <button
+            type="button"
+            aria-pressed={modoVista === 'planificador'}
+            onClick={() => setModoVista('planificador')}
+            className={`min-h-[36px] rounded-md px-2.5 text-xs font-medium ${
+              modoVista === 'planificador'
+                ? 'bg-[var(--color-superficie)] text-[var(--color-tinta)] shadow-xs'
+                : 'text-[var(--color-tinta-suave)]'
+            }`}
+          >
+            Plan ({planAnual.metas.length})
+          </button>
         </div>
 
         {modoVista === 'tablero' && (
