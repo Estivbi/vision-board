@@ -86,13 +86,28 @@ describe('esquemaLocal · validación y migración de tablero', () => {
 describe('esquemaLocal · archivo portátil .visionboard.json', () => {
   const dataUrlJpeg = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/';
 
-  it('serializa y parsea un proyecto completo con imágenes raster seguras', () => {
+  it('serializa y parsea un proyecto completo con imágenes raster seguras y planificador', () => {
     const tablero = crearTableroConPiezas();
-    const json = serializarArchivoProyecto(tablero, { 'img-1': dataUrlJpeg });
+    const plan = {
+      versionEsquema: 1 as const,
+      ano: 2027,
+      metas: [
+        {
+          id: 'm1',
+          titulo: 'Correr tres mañanas',
+          mes: 2 as const,
+          area: 'salud' as const,
+          completada: false,
+        },
+      ],
+    };
+    const json = serializarArchivoProyecto(tablero, { 'img-1': dataUrlJpeg }, plan);
     const restaurado = parsearArchivoProyecto(json);
 
     expect(restaurado.tablero.piezas).toHaveLength(2);
     expect(restaurado.imagenes['img-1']).toBe(dataUrlJpeg);
+    expect(restaurado.plan?.metas).toHaveLength(1);
+    expect(restaurado.plan?.metas[0]?.mes).toBe(2);
   });
 
   it('rechaza archivos con JSON roto o imágenes SVG/URLs externas por seguridad', () => {

@@ -406,7 +406,7 @@ export function EditorApp() {
   const manejarExportarProyecto = async () => {
     setMensajeError(null);
     try {
-      const blob = await exportarProyectoComoArchivo(tablero);
+      const blob = await exportarProyectoComoArchivo(tablero, planAnual);
       const url = URL.createObjectURL(blob);
       const enlace = document.createElement('a');
       enlace.href = url;
@@ -422,14 +422,21 @@ export function EditorApp() {
   const manejarImportarProyecto = async (archivo: File) => {
     setMensajeError(null);
     try {
-      const { tablero: restaurado, urlsImagenes: nuevasUrls } =
-        await importarProyectoDesdeArchivo(archivo);
+      const {
+        tablero: restaurado,
+        plan: planRestaurado,
+        urlsImagenes: nuevasUrls,
+      } = await importarProyectoDesdeArchivo(archivo);
       for (const url of Object.values(urlsRef.current)) {
         URL.revokeObjectURL(url);
       }
       omitirProximoGuardadoRef.current = true;
       setUrlsImagenes(nuevasUrls);
       dispatch({ tipo: 'CARGAR_TABLERO', tablero: restaurado });
+      if (planRestaurado) {
+        omitirProximoGuardadoPlanRef.current = true;
+        setPlanAnual(planRestaurado);
+      }
       setEstadoGuardado('guardado');
       setPanelMovilAbierto(null);
       setAnuncio('Proyecto importado correctamente en local.');

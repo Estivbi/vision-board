@@ -1,5 +1,6 @@
 import {
   DndContext,
+  KeyboardCode,
   KeyboardSensor,
   MouseSensor,
   TouchSensor,
@@ -9,6 +10,7 @@ import {
   useSensors,
   type Announcements,
   type DragEndEvent,
+  type KeyboardCoordinateGetter,
 } from '@dnd-kit/core';
 import { useState } from 'react';
 import { AREAS_VIDA } from '../composicion/plantillas';
@@ -253,10 +255,46 @@ export function PlanificadorAnual({
   const [exportando, setExportando] = useState(false);
   const [errorExport, setErrorExport] = useState<string | null>(null);
 
+  // Salta directamente al centro de la siguiente columna de mes con flechas de teclado.
+  const coordinateGetterPorMes: KeyboardCoordinateGetter = (event, { context }) => {
+    const { droppableRects, droppableContainers } = context;
+    const rects = Array.from(droppableContainers.values())
+      .map((c) => droppableRects.get(c.id))
+      .filter((r): r is NonNullable<typeof r> => Boolean(r));
+    if (rects.length === 0) return undefined;
+
+    const actual = context.collisionRect;
+    if (!actual) return undefined;
+    const cx = actual.left + actual.width / 2;
+    const cy = actual.top + actual.height / 2;
+
+    const candidatas = rects.filter((r) => {
+      const rx = r.left + r.width / 2;
+      const ry = r.top + r.height / 2;
+      if (event.code === KeyboardCode.Right) return rx > cx + 20 && Math.abs(ry - cy) < r.height;
+      if (event.code === KeyboardCode.Left) return rx < cx - 20 && Math.abs(ry - cy) < r.height;
+      if (event.code === KeyboardCode.Down) return ry > cy + 20;
+      if (event.code === KeyboardCode.Up) return ry < cy - 20;
+      return false;
+    });
+
+    if (candidatas.length === 0) return undefined;
+    candidatas.sort((a, b) => {
+      const da = Math.hypot(a.left + a.width / 2 - cx, a.top + a.height / 2 - cy);
+      const db = Math.hypot(b.left + b.width / 2 - cx, b.top + b.height / 2 - cy);
+      return da - db;
+    });
+    const destino = candidatas[0]!;
+    return {
+      x: destino.left + destino.width / 2 - actual.width / 2,
+      y: destino.top + destino.height / 2 - actual.height / 2,
+    };
+  };
+
   const sensors = useSensors(
     useSensor(MouseSensor, { activationConstraint: { distance: 6 } }),
     useSensor(TouchSensor, { activationConstraint: { delay: 180, tolerance: 8 } }),
-    useSensor(KeyboardSensor),
+    useSensor(KeyboardSensor, { coordinateGetter: coordinateGetterPorMes }),
   );
 
   const progreso = calcularProgresoAnual(plan);

@@ -1,5 +1,7 @@
 import { openDB, type DBSchema, type IDBPDatabase } from 'idb';
 import type { Tablero } from '../composicion/tipos';
+import { guardarPlanLocal } from '../planificador/almacenPlanificador';
+import type { PlanAnual } from '../planificador/estadoPlanificador';
 import {
   calcularImagenesHuerfanas,
   MAX_BYTES_ARCHIVO_PROYECTO,
@@ -152,7 +154,10 @@ export function dataUrlABlob(dataUrl: string): Blob {
  * Empaqueta el tablero y todas las imágenes referenciadas en un único archivo
  * `.visionboard.json` descargable en local para mover el proyecto entre dispositivos.
  */
-export async function exportarProyectoComoArchivo(tablero: Tablero): Promise<Blob> {
+export async function exportarProyectoComoArchivo(
+  tablero: Tablero,
+  plan?: PlanAnual,
+): Promise<Blob> {
   const db = await obtenerDb();
   const idsNecesarios = new Set<string>();
   for (const pieza of tablero.piezas) {
@@ -160,6 +165,11 @@ export async function exportarProyectoComoArchivo(tablero: Tablero): Promise<Blo
   }
   if (tablero.fondo.tipo === 'imagen') {
     idsNecesarios.add(tablero.fondo.imagenId);
+  }
+  if (plan) {
+    for (const meta of plan.metas) {
+      if (meta.imagenId) idsNecesarios.add(meta.imagenId);
+    }
   }
 
   const imagenesBase64: Record<string, string> = {};
@@ -170,7 +180,7 @@ export async function exportarProyectoComoArchivo(tablero: Tablero): Promise<Blo
     }
   }
 
-  const contenido = serializarArchivoProyecto(tablero, imagenesBase64);
+  const contenido = serializarArchivoProyecto(tablero, imagenesBase64, plan);
   if (contenido.length > MAX_BYTES_ARCHIVO_PROYECTO) {
     throw new Error('La copia supera el límite portátil de 25 MB. Reduce el número de fotos.');
   }
@@ -183,9 +193,11 @@ export async function exportarProyectoComoArchivo(tablero: Tablero): Promise<Blo
  * 2. Reemplaza el store completo en una sola transacción (rollback automático ante fallo).
  * 3. Crea los ObjectURLs únicamente tras confirmar la transacción.
  */
-export async function importarProyectoDesdeArchivo(
-  archivo: File,
-): Promise<{ readonly tablero: Tablero; readonly urlsImagenes: Record<string, string> }> {
+export async function importarProyectoDesdeArchivo(archivo: File): Promise<{
+  readonly tablero: Tablero;
+  readonly plan?: PlanAnual;
+  readonly urlsImagenes: Record<string, string>;
+}> {
   if (archivo.size > MAX_BYTES_ARCHIVO_PROYECTO) {
     throw new Error('El archivo de proyecto supera el máximo de 25 MB.');
   }
@@ -213,12 +225,19 @@ export async function importarProyectoDesdeArchivo(
   }
   await tx.done;
 
-  // Paso 3: persistir tablero y crear ObjectURLs solo cuando IDB ya está confirmado.
+  // Paso 3: persistir tablero (y plan si viene en el archivo) y crear ObjectURLs tras el commit.
   guardarTableroLocal(proyecto.tablero);
+  if (proyecto.plan) {
+    guardarPlanLocal(proyecto.plan);
+  }
   const urlsImagenes: Record<string, string> = {};
   for (const registro of registrosPreparados) {
     urlsImagenes[registro.id] = URL.createObjectURL(registro.blob);
   }
 
-  return { tablero: proyecto.tablero, urlsImagenes };
+  return {
+    tablero: proyecto.tablero,
+    ...(proyecto.plan ? { plan: proyecto.plan } : {}),
+    urlsImagenes,
+  };
 }

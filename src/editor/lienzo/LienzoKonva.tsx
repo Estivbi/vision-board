@@ -525,6 +525,7 @@ export function LienzoKonva({
                       verticalAlign="middle"
                       align="center"
                       fontSize={tamanoBase}
+                      lineHeight={1.2}
                       fontFamily={
                         pieza.variante === 'etiqueta'
                           ? 'ui-monospace, Menlo, monospace'

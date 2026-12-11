@@ -7,6 +7,7 @@ import {
   type Tablero,
 } from '../composicion/tipos';
 import { obtenerFormatoPorId } from '../exportacion/formatos';
+import { validarPlanLocal, type PlanAnual } from '../planificador/estadoPlanificador';
 
 export const TIPO_ARCHIVO_PROYECTO = 'vision-board-proyecto' as const;
 export const MAX_BYTES_ARCHIVO_PROYECTO = 25 * 1024 * 1024;
@@ -18,6 +19,7 @@ export interface ArchivoProyecto {
   readonly versionEsquema: typeof VERSION_ESQUEMA_ACTUAL;
   readonly exportadoEn: string;
   readonly tablero: Tablero;
+  readonly plan?: PlanAnual;
   readonly imagenes: Readonly<Record<string, string>>;
 }
 
@@ -184,12 +186,14 @@ export function validarYMigrarTablero(desconocido: unknown): Tablero | null {
 export function serializarArchivoProyecto(
   tablero: Tablero,
   imagenes: Readonly<Record<string, string>>,
+  plan?: PlanAnual,
 ): string {
   const carga: ArchivoProyecto = {
     tipo: TIPO_ARCHIVO_PROYECTO,
     versionEsquema: VERSION_ESQUEMA_ACTUAL,
     exportadoEn: new Date().toISOString(),
     tablero,
+    ...(plan ? { plan } : {}),
     imagenes,
   };
   return JSON.stringify(carga, null, 2);
@@ -246,12 +250,15 @@ export function parsearArchivoProyecto(textoJson: string): ArchivoProyecto {
     throw new Error('El archivo de proyecto está incompleto: falta la imagen de fondo.');
   }
 
+  const planValidado = datos.plan !== undefined ? validarPlanLocal(datos.plan) : null;
+
   return {
     tipo: TIPO_ARCHIVO_PROYECTO,
     versionEsquema: VERSION_ESQUEMA_ACTUAL,
     exportadoEn:
       typeof datos.exportadoEn === 'string' ? datos.exportadoEn : new Date().toISOString(),
     tablero,
+    ...(planValidado ? { plan: planValidado } : {}),
     imagenes: imagenesSeguras,
   };
 }
