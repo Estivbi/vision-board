@@ -19,7 +19,11 @@ import type {
   Plantilla,
   Tablero,
 } from '../composicion/tipos';
-import { DOMINIO_MARCA_AGUA, RUTA_CORTA_MARCA_AGUA } from '../exportacion/constantes';
+import {
+  DOMINIO_MARCA_AGUA,
+  RUTA_CORTA_MARCA_AGUA,
+  TAMANO_FUENTE_TEXTO,
+} from '../exportacion/constantes';
 import { calcularZonaSegura } from '../exportacion/zonaSegura';
 
 export interface CambioTransformacion {
@@ -463,8 +467,7 @@ export function LienzoKonva({
               }
 
               if (pieza.tipo === 'texto') {
-                const tamanoBase =
-                  pieza.variante === 'titulo' ? 68 : pieza.variante === 'cita' ? 52 : 34;
+                const tamanoBase = TAMANO_FUENTE_TEXTO[pieza.variante];
                 return (
                   <Group
                     key={pieza.id}

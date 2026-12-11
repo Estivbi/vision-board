@@ -28,10 +28,8 @@ function formatearTamanoBytes(bytes: number): string {
 }
 
 /**
- * Diálogo de vista previa y exportación 100 % local.
- * Genera la imagen final en canvas offscreen (con marca de agua y sin EXIF),
- * permite comprobar cómo convive con el reloj del móvil y descarga o comparte
- * mediante Web Share API con archivos.
+ * Diálogo nativo (`<dialog>` + `showModal()`) de vista previa y exportación local.
+ * Atrapa el foco, cierra con Escape y deja inerte el editor de fondo de forma nativa.
  */
 export function ModalExportacion({
   abierto,
@@ -43,40 +41,67 @@ export function ModalExportacion({
   onCerrar,
   onAnunciar,
 }: ModalExportacionProps) {
-  const [formatoId, setFormatoId] = useState<FormatoExportacion['id']>(formatoOrigen.id);
+  const formatoInicialGratis: FormatoExportacion['id'] =
+    formatoOrigen.plan === 'gratis' ? formatoOrigen.id : 'movil-iphone';
+
+  const [formatoId, setFormatoId] = useState<FormatoExportacion['id']>(formatoInicialGratis);
   const [tipoArchivo, setTipoArchivo] = useState<TipoArchivoExportacion>('png');
   const [simularReloj, setSimularReloj] = useState(true);
   const [avisoPro, setAvisoPro] = useState<string | null>(null);
+  const [anuncioModal, setAnuncioModal] = useState('');
   const [resultado, setResultado] = useState<ResultadoExportacion | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [generando, setGenerando] = useState(false);
   const [errorExport, setErrorExport] = useState<string | null>(null);
 
-  const botonCerrarRef = useRef<HTMLButtonElement | null>(null);
+  const dialogRef = useRef<HTMLDialogElement | null>(null);
   const previewUrlRef = useRef<string | null>(null);
+  const abiertoPrevioRef = useRef(false);
   const puedeCompartir = soportaCompartirArchivos();
 
-  useEffect(() => {
-    if (!abierto) return;
-    setFormatoId(formatoOrigen.id);
-    setAvisoPro(null);
-    setErrorExport(null);
-    botonCerrarRef.current?.focus();
+  const limpiarPreview = () => {
+    if (previewUrlRef.current) {
+      URL.revokeObjectURL(previewUrlRef.current);
+      previewUrlRef.current = null;
+    }
+    setPreviewUrl(null);
+    setResultado(null);
+  };
 
-    const manejarEscape = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onCerrar();
-    };
-    window.addEventListener('keydown', manejarEscape);
-    return () => window.removeEventListener('keydown', manejarEscape);
-  }, [abierto, formatoOrigen.id, onCerrar]);
+  // Abre/cierra el <dialog> nativo y reinicia el estado únicamente al pasar de cerrado a abierto.
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    if (!dialog) return;
+
+    if (abierto && !abiertoPrevioRef.current) {
+      setFormatoId(formatoOrigen.plan === 'gratis' ? formatoOrigen.id : 'movil-iphone');
+      setAvisoPro(null);
+      setErrorExport(null);
+      setAnuncioModal('');
+      if (!dialog.open) {
+        dialog.showModal();
+      }
+    } else if (!abierto && abiertoPrevioRef.current) {
+      if (dialog.open) {
+        dialog.close();
+      }
+      limpiarPreview();
+    }
+
+    abiertoPrevioRef.current = abierto;
+  }, [abierto, formatoOrigen.id, formatoOrigen.plan]);
 
   // Genera la imagen real cada vez que cambia formato destino o tipo de archivo.
   useEffect(() => {
     if (!abierto) return;
     const formatoDestino = obtenerFormatoPorId(formatoId);
-    if (!formatoDestino || formatoDestino.plan === 'pro') return;
+    if (!formatoDestino || formatoDestino.plan === 'pro') {
+      limpiarPreview();
+      return;
+    }
 
     let cancelado = false;
+    limpiarPreview();
     setGenerando(true);
     setErrorExport(null);
 
@@ -95,15 +120,13 @@ export function ModalExportacion({
       .then((res) => {
         if (cancelado) return;
         const nuevaUrl = URL.createObjectURL(res.blob);
-        if (previewUrlRef.current) {
-          URL.revokeObjectURL(previewUrlRef.current);
-        }
         previewUrlRef.current = nuevaUrl;
         setPreviewUrl(nuevaUrl);
         setResultado(res);
       })
       .catch((err) => {
         if (!cancelado) {
+          limpiarPreview();
           setErrorExport(err instanceof Error ? err.message : 'No se pudo generar la imagen.');
         }
       })
@@ -125,8 +148,6 @@ export function ModalExportacion({
     };
   }, []);
 
-  if (!abierto) return null;
-
   const formatoActivo = obtenerFormatoPorId(formatoId) ?? formatoOrigen;
   const formatosGratis = FORMATOS_EXPORTACION.filter((f) => f.plan === 'gratis');
   const formatosPro = FORMATOS_EXPORTACION.filter((f) => f.plan === 'pro');
@@ -141,9 +162,13 @@ export function ModalExportacion({
         preferirCompartir,
       );
       if (estado === 'compartido') {
-        onAnunciar('Tablero enviado a la hoja de compartir del dispositivo.');
+        const msg = 'Tablero enviado a la hoja de compartir del dispositivo.';
+        setAnuncioModal(msg);
+        onAnunciar(msg);
       } else if (estado === 'descargado') {
-        onAnunciar(`Imagen descargada: ${resultado.nombreArchivo}`);
+        const msg = `Imagen descargada: ${resultado.nombreArchivo}`;
+        setAnuncioModal(msg);
+        onAnunciar(msg);
       }
     } catch {
       setErrorExport('No se pudo guardar el archivo. Intenta la descarga directa.');
@@ -151,13 +176,20 @@ export function ModalExportacion({
   };
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-black/45 p-0 sm:items-center sm:p-4"
-      role="dialog"
-      aria-modal="true"
+    <dialog
+      ref={dialogRef}
       aria-labelledby="titulo-modal-exportar"
+      onCancel={(e) => {
+        e.preventDefault();
+        onCerrar();
+      }}
+      className="m-auto max-h-[92dvh] w-full max-w-3xl overflow-hidden rounded-t-2xl border border-[var(--color-borde)] bg-[var(--color-superficie)] p-0 text-[var(--color-tinta)] shadow-xl backdrop:bg-black/45 sm:rounded-2xl"
     >
-      <div className="flex max-h-[92dvh] w-full max-w-3xl flex-col overflow-hidden rounded-t-2xl border border-[var(--color-borde)] bg-[var(--color-superficie)] shadow-xl sm:rounded-2xl">
+      <div className="sr-only" role="status" aria-live="polite">
+        {anuncioModal}
+      </div>
+
+      <div className="flex max-h-[92dvh] flex-col">
         <header className="flex shrink-0 items-center justify-between border-b border-[var(--color-borde)] px-4 py-3">
           <div>
             <h2
@@ -171,7 +203,6 @@ export function ModalExportacion({
             </p>
           </div>
           <button
-            ref={botonCerrarRef}
             type="button"
             onClick={onCerrar}
             className="min-h-[36px] rounded-md border border-[var(--color-borde)] px-3 text-xs font-medium"
@@ -235,7 +266,7 @@ export function ModalExportacion({
 
           {/* Controles de tamaño y formato */}
           <div className="flex flex-col gap-4">
-            <div>
+            <div role="group" aria-label="Tamaños gratuitos">
               <h3 className="text-xs font-medium tracking-wider text-[var(--color-tinta-suave)] uppercase">
                 Tamaño (gratis)
               </h3>
@@ -267,7 +298,7 @@ export function ModalExportacion({
               </div>
             </div>
 
-            <div>
+            <div role="group" aria-label="Formato de archivo">
               <h3 className="text-xs font-medium tracking-wider text-[var(--color-tinta-suave)] uppercase">
                 Archivo
               </h3>
@@ -312,7 +343,10 @@ export function ModalExportacion({
                 ))}
               </div>
               {avisoPro && (
-                <p className="mt-2 rounded-md bg-[var(--color-superficie-alt)] p-2 text-xs text-[var(--color-tinta-suave)]">
+                <p
+                  role="status"
+                  className="mt-2 rounded-md bg-[var(--color-superficie-alt)] p-2 text-xs text-[var(--color-tinta-suave)]"
+                >
                   {avisoPro}
                 </p>
               )}
@@ -352,6 +386,6 @@ export function ModalExportacion({
           </div>
         </div>
       </div>
-    </div>
+    </dialog>
   );
 }

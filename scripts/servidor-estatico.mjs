@@ -10,6 +10,7 @@ import path from 'node:path';
  */
 
 const DIST_DIR = path.resolve('dist');
+const DIST_PREFIX = DIST_DIR + path.sep;
 const PORT = Number(process.env.PORT ?? 4322);
 
 const MIME = {
@@ -26,32 +27,40 @@ const MIME = {
 };
 
 async function resolverRuta(urlPath) {
-  const limpio = decodeURIComponent(urlPath.split('?')[0] || '/');
+  let limpio;
+  try {
+    limpio = decodeURIComponent(urlPath.split('?')[0] || '/');
+  } catch {
+    return { error: 400 };
+  }
+
   const relativo = limpio.replace(/^\/+/, '');
   const candidato = path.resolve(DIST_DIR, relativo);
-  if (!candidato.startsWith(DIST_DIR)) return null;
+  if (candidato !== DIST_DIR && !candidato.startsWith(DIST_PREFIX)) {
+    return { error: 403 };
+  }
 
   for (const opcion of [candidato, path.join(candidato, 'index.html')]) {
     try {
       const info = await stat(opcion);
-      if (info.isFile()) return opcion;
+      if (info.isFile()) return { archivo: opcion };
     } catch {
       // Probamos la siguiente opción.
     }
   }
-  return null;
+  return { error: 404 };
 }
 
 const server = http.createServer(async (req, res) => {
-  const archivo = await resolverRuta(req.url || '/');
-  if (!archivo) {
-    res.writeHead(404);
-    res.end('Not Found');
+  const resultado = await resolverRuta(req.url || '/');
+  if ('error' in resultado) {
+    res.writeHead(resultado.error);
+    res.end(resultado.error === 400 ? 'Bad Request' : 'Not Found');
     return;
   }
-  const ext = path.extname(archivo).toLowerCase();
+  const ext = path.extname(resultado.archivo).toLowerCase();
   res.writeHead(200, { 'Content-Type': MIME[ext] ?? 'application/octet-stream' });
-  createReadStream(archivo).pipe(res);
+  createReadStream(resultado.archivo).pipe(res);
 });
 
 server.listen(PORT, '127.0.0.1', () => {

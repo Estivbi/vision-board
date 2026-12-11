@@ -7,11 +7,11 @@ import type {
   Tablero,
 } from '../composicion/tipos';
 import {
-  adaptarPiezasAFormato,
   calcularEscalaSeguraCanvas,
+  calcularTransformacionFormato,
   construirNombreArchivoExportacion,
 } from './adaptarFormato';
-import { DOMINIO_MARCA_AGUA, RUTA_CORTA_MARCA_AGUA } from './constantes';
+import { DOMINIO_MARCA_AGUA, RUTA_CORTA_MARCA_AGUA, TAMANO_FUENTE_TEXTO } from './constantes';
 import { calcularMarcaAgua } from './zonaSegura';
 
 export type TipoArchivoExportacion = 'png' | 'jpg';
@@ -112,6 +112,7 @@ function dibujarPiezaImagen(
   plantilla: Plantilla,
   paleta: Paleta,
   armonizar: boolean,
+  escalaSombra: number,
 ) {
   const esPolaroid = plantilla.marco === 'polaroid';
   const padLateral = esPolaroid ? Math.max(10, Math.round(pieza.ancho * 0.045)) : 0;
@@ -126,11 +127,11 @@ function dibujarPiezaImagen(
   ctx.rotate((pieza.rotacion * Math.PI) / 180);
   ctx.translate(-pieza.ancho / 2, -pieza.alto / 2);
 
-  // Marco con sombra suave
+  // Marco con sombra suave escalada para mantener consistencia entre formatos
   ctx.save();
   ctx.shadowColor = 'rgba(30, 27, 24, 0.22)';
-  ctx.shadowBlur = esPolaroid ? 22 : 10;
-  ctx.shadowOffsetY = esPolaroid ? 10 : 4;
+  ctx.shadowBlur = (esPolaroid ? 22 : 10) * escalaSombra;
+  ctx.shadowOffsetY = (esPolaroid ? 10 : 4) * escalaSombra;
   trazarRectanguloRedondeado(ctx, 0, 0, pieza.ancho, pieza.alto, radioMarco);
   ctx.fillStyle = esPolaroid ? '#FFFDF9' : paleta.superficie;
   ctx.fill();
@@ -142,10 +143,6 @@ function dibujarPiezaImagen(
   ctx.clip();
 
   if (img && img.naturalWidth > 0 && img.naturalHeight > 0) {
-    if (armonizar) {
-      const a = plantilla.armonizacion;
-      ctx.filter = `sepia(${a.sepia}) saturate(${a.saturacion}) contrast(${a.contraste}) brightness(${a.brillo})`;
-    }
     const { sx, sy, sw, sh } = calcularRecorteCover(
       img.naturalWidth,
       img.naturalHeight,
@@ -153,8 +150,8 @@ function dibujarPiezaImagen(
       fotoAlto,
     );
     ctx.drawImage(img, sx, sy, sw, sh, padLateral, padLateral, fotoAncho, fotoAlto);
-    ctx.filter = 'none';
 
+    // Mismo velo de armonización que LienzoKonva para fidelidad 1:1 en todos los navegadores (incluido Safari iOS).
     if (armonizar) {
       ctx.fillStyle = paleta.esOscura ? 'rgba(19, 18, 17, 0.14)' : 'rgba(184, 93, 59, 0.06)';
       ctx.fillRect(padLateral, padLateral, fotoAncho, fotoAlto);
@@ -199,7 +196,7 @@ function dibujarPiezaTexto(
   ctx.lineWidth = 2;
   ctx.stroke();
 
-  const tamanoBase = pieza.variante === 'titulo' ? 64 : pieza.variante === 'cita' ? 48 : 32;
+  const tamanoBase = TAMANO_FUENTE_TEXTO[pieza.variante];
   const fuente =
     pieza.variante === 'etiqueta'
       ? `${tamanoBase}px ui-monospace, Menlo, monospace`
@@ -212,7 +209,7 @@ function dibujarPiezaTexto(
 
   const padding = 24;
   const lineas = dividirLineas(ctx, pieza.contenido, Math.max(40, pieza.ancho - padding * 2));
-  const interlineado = Math.round(tamanoBase * 1.25);
+  const interlineado = Math.round(tamanoBase * 1.2);
   const altoTotal = lineas.length * interlineado;
   const inicioY = (pieza.alto - altoTotal) / 2 + interlineado / 2;
 
@@ -230,8 +227,9 @@ function dibujarPiezaTexto(
 
 /**
  * Renderiza el tablero en un `<canvas>` offscreen limpio (sin guías ni reloj),
- * aplica obligatoriamente la marca de agua discreta en la zona inferior segura
- * y genera un Blob PNG o JPEG sin metadatos EXIF.
+ * escalando uniformemente piezas, textos y marcos al formato destino mediante
+ * `ctx.scale`, aplica siempre la marca de agua en la zona inferior segura y
+ * genera un Blob PNG o JPEG sin metadatos EXIF.
  */
 export async function renderizarTableroAExportar(params: {
   readonly tablero: Tablero;
@@ -267,111 +265,133 @@ export async function renderizarTableroAExportar(params: {
     throw new Error('No se pudo inicializar el canvas de exportación en este navegador.');
   }
 
-  ctx.scale(escalaSegura, escalaSegura);
+  try {
+    ctx.scale(escalaSegura, escalaSegura);
 
-  // 1. Fondo del tablero
-  if (tablero.fondo.tipo === 'degradado') {
-    const grad = ctx.createLinearGradient(0, 0, 0, formatoDestino.alto);
-    grad.addColorStop(0, tablero.fondo.desde);
-    grad.addColorStop(1, tablero.fondo.hasta);
-    ctx.fillStyle = grad;
-  } else {
-    ctx.fillStyle = tablero.fondo.tipo === 'color' ? tablero.fondo.color : paleta.fondo;
-  }
-  ctx.fillRect(0, 0, formatoDestino.ancho, formatoDestino.alto);
-
-  // 2. Adaptación de piezas al formato destino sin mutar el tablero del editor
-  const piezasExport = adaptarPiezasAFormato(tablero.piezas, formatoOrigen, formatoDestino, {
-    mantenerZonaRelojOrigen: tablero.mantenerZonaReloj,
-    mantenerZonaRelojDestino: mantenerZonaRelojDestino ?? formatoDestino.esPantallaBloqueo,
-  });
-
-  // Precargamos imágenes referenciadas en paralelo
-  const imagenesCargadas = new Map<string, HTMLImageElement | null>();
-  await Promise.all(
-    piezasExport
-      .filter((p): p is PiezaImagen => p.tipo === 'imagen')
-      .map(async (pieza) => {
-        if (imagenesCargadas.has(pieza.imagenId)) return;
-        const url = urlsImagenes[pieza.imagenId];
-        imagenesCargadas.set(pieza.imagenId, url ? await cargarImagenHtml(url) : null);
-      }),
-  );
-
-  for (const pieza of piezasExport) {
-    if (pieza.tipo === 'imagen') {
-      dibujarPiezaImagen(
-        ctx,
-        pieza,
-        imagenesCargadas.get(pieza.imagenId) ?? null,
-        plantilla,
-        paleta,
-        tablero.armonizarColor,
-      );
-    } else if (pieza.tipo === 'texto') {
-      dibujarPiezaTexto(ctx, pieza, plantilla, paleta);
+    // 1. Fondo del tablero
+    if (tablero.fondo.tipo === 'degradado') {
+      const grad = ctx.createLinearGradient(0, 0, 0, formatoDestino.alto);
+      grad.addColorStop(0, tablero.fondo.desde);
+      grad.addColorStop(1, tablero.fondo.hasta);
+      ctx.fillStyle = grad;
     } else {
-      ctx.save();
-      ctx.translate(pieza.x + pieza.ancho / 2, pieza.y + pieza.alto / 2);
-      ctx.rotate((pieza.rotacion * Math.PI) / 180);
-      ctx.translate(-pieza.ancho / 2, -pieza.alto / 2);
-      ctx.fillStyle = pieza.relleno;
-      if (pieza.forma === 'circulo') {
-        ctx.beginPath();
-        ctx.arc(
-          pieza.ancho / 2,
-          pieza.alto / 2,
-          Math.min(pieza.ancho, pieza.alto) / 2,
-          0,
-          Math.PI * 2,
-        );
-        ctx.fill();
-      } else if (pieza.forma === 'linea') {
-        trazarRectanguloRedondeado(ctx, 0, pieza.alto / 2 - 4, pieza.ancho, 8, 4);
-        ctx.fill();
-      } else {
-        trazarRectanguloRedondeado(ctx, 0, 0, pieza.ancho, pieza.alto, plantilla.radioEsquina * 2);
-        ctx.fill();
-      }
-      ctx.restore();
+      ctx.fillStyle = tablero.fondo.tipo === 'color' ? tablero.fondo.color : paleta.fondo;
     }
-  }
+    ctx.fillRect(0, 0, formatoDestino.ancho, formatoDestino.alto);
 
-  // 3. Marca de agua discreta obligatoria en exportación (opacidad 60 %, zona inferior segura)
-  const marca = calcularMarcaAgua(formatoDestino, {
-    dominio: DOMINIO_MARCA_AGUA,
-    rutaCorta: RUTA_CORTA_MARCA_AGUA,
-    esFondoOscuro: paleta.esOscura,
-  });
-
-  ctx.save();
-  ctx.globalAlpha = marca.opacidad;
-  ctx.fillStyle = marca.tono === 'claro' ? '#DCD4C7' : '#3D362F';
-  ctx.font = `${marca.tamanoFuente}px ui-monospace, SFMono-Regular, Menlo, monospace`;
-  ctx.textAlign = marca.alineacion;
-  ctx.textBaseline = marca.lineaBase;
-  ctx.fillText(marca.texto, marca.x, marca.y, formatoDestino.ancho * 0.88);
-  ctx.restore();
-
-  // 4. Codificación sin metadatos EXIF
-  const mime = tipoArchivo === 'jpg' ? 'image/jpeg' : 'image/png';
-  const blob = await new Promise<Blob>((resolve, reject) => {
-    canvas.toBlob(
-      (resultado) => {
-        if (resultado) resolve(resultado);
-        else reject(new Error('No se pudo generar el archivo de imagen en local.'));
-      },
-      mime,
-      tipoArchivo === 'jpg' ? 0.92 : undefined,
+    // 2. Precargamos imágenes referenciadas en paralelo
+    const imagenesCargadas = new Map<string, HTMLImageElement | null>();
+    await Promise.all(
+      tablero.piezas
+        .filter((p): p is PiezaImagen => p.tipo === 'imagen')
+        .map(async (pieza) => {
+          if (imagenesCargadas.has(pieza.imagenId)) return;
+          const url = urlsImagenes[pieza.imagenId];
+          imagenesCargadas.set(pieza.imagenId, url ? await cargarImagenHtml(url) : null);
+        }),
     );
-  });
 
-  return {
-    blob,
-    ancho: anchoFinal,
-    alto: altoFinal,
-    nombreArchivo: construirNombreArchivoExportacion(formatoDestino, tipoArchivo),
-  };
+    // 3. Aplicamos transformación uniforme con ctx.scale para que textos, marcos,
+    // paddings y cajas escalen juntos al cambiar de formato sin desbordamientos.
+    const t = calcularTransformacionFormato(formatoOrigen, formatoDestino, {
+      mantenerZonaRelojOrigen: tablero.mantenerZonaReloj,
+      mantenerZonaRelojDestino: mantenerZonaRelojDestino ?? formatoDestino.esPantallaBloqueo,
+    });
+    const escalaTotal = escalaSegura * t.escala;
+
+    ctx.save();
+    ctx.translate(t.destinoX, t.destinoY);
+    ctx.scale(t.escala, t.escala);
+    ctx.translate(-t.origenX, -t.origenY);
+
+    for (const pieza of tablero.piezas) {
+      if (pieza.tipo === 'imagen') {
+        dibujarPiezaImagen(
+          ctx,
+          pieza,
+          imagenesCargadas.get(pieza.imagenId) ?? null,
+          plantilla,
+          paleta,
+          tablero.armonizarColor,
+          escalaTotal,
+        );
+      } else if (pieza.tipo === 'texto') {
+        dibujarPiezaTexto(ctx, pieza, plantilla, paleta);
+      } else {
+        ctx.save();
+        ctx.translate(pieza.x + pieza.ancho / 2, pieza.y + pieza.alto / 2);
+        ctx.rotate((pieza.rotacion * Math.PI) / 180);
+        ctx.translate(-pieza.ancho / 2, -pieza.alto / 2);
+        ctx.fillStyle = pieza.relleno;
+        if (pieza.forma === 'circulo') {
+          ctx.beginPath();
+          ctx.arc(
+            pieza.ancho / 2,
+            pieza.alto / 2,
+            Math.min(pieza.ancho, pieza.alto) / 2,
+            0,
+            Math.PI * 2,
+          );
+          ctx.fill();
+        } else if (pieza.forma === 'linea') {
+          trazarRectanguloRedondeado(ctx, 0, pieza.alto / 2 - 4, pieza.ancho, 8, 4);
+          ctx.fill();
+        } else {
+          trazarRectanguloRedondeado(
+            ctx,
+            0,
+            0,
+            pieza.ancho,
+            pieza.alto,
+            plantilla.radioEsquina * 2,
+          );
+          ctx.fill();
+        }
+        ctx.restore();
+      }
+    }
+    ctx.restore();
+
+    // 4. Marca de agua discreta obligatoria en exportación (opacidad 60 %, zona inferior segura)
+    const marca = calcularMarcaAgua(formatoDestino, {
+      dominio: DOMINIO_MARCA_AGUA,
+      rutaCorta: RUTA_CORTA_MARCA_AGUA,
+      esFondoOscuro: paleta.esOscura,
+    });
+
+    ctx.save();
+    ctx.globalAlpha = marca.opacidad;
+    ctx.fillStyle = marca.tono === 'claro' ? '#DCD4C7' : '#3D362F';
+    ctx.font = `${marca.tamanoFuente}px ui-monospace, SFMono-Regular, Menlo, monospace`;
+    ctx.textAlign = marca.alineacion;
+    ctx.textBaseline = marca.lineaBase;
+    ctx.fillText(marca.texto, marca.x, marca.y, formatoDestino.ancho * 0.88);
+    ctx.restore();
+
+    // 5. Codificación sin metadatos EXIF
+    const mime = tipoArchivo === 'jpg' ? 'image/jpeg' : 'image/png';
+    const blob = await new Promise<Blob>((resolve, reject) => {
+      canvas.toBlob(
+        (resultado) => {
+          if (resultado) resolve(resultado);
+          else reject(new Error('No se pudo generar el archivo de imagen en local.'));
+        },
+        mime,
+        tipoArchivo === 'jpg' ? 0.92 : undefined,
+      );
+    });
+
+    return {
+      blob,
+      ancho: anchoFinal,
+      alto: altoFinal,
+      nombreArchivo: construirNombreArchivoExportacion(formatoDestino, tipoArchivo),
+    };
+  } finally {
+    // Libera memoria de GPU/RAM inmediatamente (especialmente útil en Safari iOS).
+    canvas.width = 0;
+    canvas.height = 0;
+  }
 }
 
 export function soportaCompartirArchivos(): boolean {
@@ -416,7 +436,6 @@ export async function compartirODescargarBlob(
       if (err instanceof DOMException && err.name === 'AbortError') {
         return 'cancelado';
       }
-      // Si la hoja de compartir falla por otro motivo, caemos a descarga directa.
     }
   }
 

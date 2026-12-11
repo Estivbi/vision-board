@@ -71,6 +71,7 @@ export function EditorApp() {
 
   const inputFotoRef = useRef<HTMLInputElement | null>(null);
   const inputProyectoRef = useRef<HTMLInputElement | null>(null);
+  const botonExportarRef = useRef<HTMLButtonElement | null>(null);
   const botonCancelarBorradoRef = useRef<HTMLButtonElement | null>(null);
   const lienzoRef = useRef<HTMLElement | null>(null);
   const estadoPrevioTextoRef = useRef<typeof tablero | null>(null);
@@ -236,6 +237,7 @@ export function EditorApp() {
 
   useEffect(() => {
     const manejarPaste = (e: ClipboardEvent) => {
+      if (modalExportarAbierto) return;
       const items = e.clipboardData?.files;
       if (items && items.length > 0) {
         void importarArchivos(items);
@@ -243,6 +245,7 @@ export function EditorApp() {
     };
 
     const manejarTecladoGlobal = (e: KeyboardEvent) => {
+      if (modalExportarAbierto) return;
       const objetivo = e.target as HTMLElement | null;
       const estaEnCampo =
         objetivo?.tagName === 'INPUT' ||
@@ -276,7 +279,7 @@ export function EditorApp() {
       window.removeEventListener('paste', manejarPaste);
       window.removeEventListener('keydown', manejarTecladoGlobal);
     };
-  }, [importarArchivos]);
+  }, [importarArchivos, modalExportarAbierto]);
 
   const anadirTexto = (contenido: string, variante: 'titulo' | 'cita' | 'etiqueta' = 'cita') => {
     const limpio = contenido.trim();
@@ -1082,6 +1085,7 @@ export function EditorApp() {
             Recomponer
           </button>
           <button
+            ref={botonExportarRef}
             type="button"
             onClick={() => setModalExportarAbierto(true)}
             className="min-h-[36px] rounded-md bg-[var(--color-acento)] px-3 text-xs font-medium text-white hover:bg-[var(--color-acento-hover)] lg:px-3.5 lg:text-sm"
@@ -1287,7 +1291,10 @@ export function EditorApp() {
         plantilla={plantilla}
         paleta={paleta}
         urlsImagenes={urlsImagenes}
-        onCerrar={() => setModalExportarAbierto(false)}
+        onCerrar={() => {
+          setModalExportarAbierto(false);
+          botonExportarRef.current?.focus();
+        }}
         onAnunciar={setAnuncio}
       />
     </div>

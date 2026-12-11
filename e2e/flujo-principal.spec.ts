@@ -100,6 +100,19 @@ test('flujo completo: subir foto, persistencia tras recarga, exportar sin EXIF y
   expect(leerDimensionesJpeg(bytesJpg)).toEqual({ ancho: 1170, alto: 2532 });
   expect(contieneMarcadorExifJpeg(bytesJpg)).toBe(false);
 
+  // Cambiar a Escritorio (1920x1080), descargar y verificar que el modal no vuelve a iPhone (B1/B2)
+  await page.getByRole('button', { name: 'PNG (nítido)' }).click();
+  const botonEscritorio = page.getByRole('button', { name: /Escritorio 1920×1080/ });
+  await botonEscritorio.click();
+  await expect(page.getByText(/1920 × 1080 px/)).toBeVisible();
+  const [descargaEscritorio] = await Promise.all([
+    page.waitForEvent('download'),
+    page.getByRole('button', { name: /Descargar fondo de pantalla/ }).click(),
+  ]);
+  const bytesEscritorio = await leerBytesDescarga(descargaEscritorio);
+  expect(leerDimensionesPng(bytesEscritorio)).toEqual({ ancho: 1920, alto: 1080 });
+  await expect(botonEscritorio).toHaveAttribute('aria-pressed', 'true');
+
   await page.getByRole('button', { name: /Cerrar/ }).click();
 
   // 3. Borrar todos los datos locales y verificar que localStorage queda vacío tras esperar >400ms

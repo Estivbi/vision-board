@@ -8,6 +8,57 @@ export interface OpcionesAdaptacion {
   readonly mantenerZonaRelojDestino?: boolean;
 }
 
+export interface TransformacionFormato {
+  readonly escala: number;
+  readonly origenX: number;
+  readonly origenY: number;
+  readonly destinoX: number;
+  readonly destinoY: number;
+}
+
+/**
+ * Calcula la transformación uniforme (escala + desplazamiento) que encaja el
+ * `areaUtil` de origen dentro del `areaUtil` destino. Permite escalar en bloque
+ * coordenadas, tipografía, paddings y marcos con `ctx.scale` sin desbordes.
+ */
+export function calcularTransformacionFormato(
+  formatoOrigen: FormatoExportacion,
+  formatoDestino: FormatoExportacion,
+  opciones: OpcionesAdaptacion = {},
+): TransformacionFormato {
+  const relojOrigen =
+    opciones.mantenerZonaRelojOrigen ??
+    opciones.mantenerZonaReloj ??
+    formatoOrigen.esPantallaBloqueo;
+  const relojDestino =
+    opciones.mantenerZonaRelojDestino ??
+    opciones.mantenerZonaReloj ??
+    formatoDestino.esPantallaBloqueo;
+
+  if (formatoOrigen.id === formatoDestino.id && relojOrigen === relojDestino) {
+    return { escala: 1, origenX: 0, origenY: 0, destinoX: 0, destinoY: 0 };
+  }
+
+  const { areaUtil: origen } = calcularZonaSegura(formatoOrigen, {
+    mantenerZonaReloj: relojOrigen,
+  });
+  const { areaUtil: destino } = calcularZonaSegura(formatoDestino, {
+    mantenerZonaReloj: relojDestino,
+  });
+
+  const escala = Math.min(destino.ancho / origen.ancho, destino.alto / origen.alto);
+  const anchoEscalado = origen.ancho * escala;
+  const altoEscalado = origen.alto * escala;
+
+  return {
+    escala,
+    origenX: origen.x,
+    origenY: origen.y,
+    destinoX: destino.x + (destino.ancho - anchoEscalado) / 2,
+    destinoY: destino.y + (destino.alto - altoEscalado) / 2,
+  };
+}
+
 /**
  * Adapta las coordenadas de un conjunto de piezas del formato en el que se
  * editó el tablero hacia otro formato de exportación (p. ej. de móvil 1170×2532
@@ -24,38 +75,17 @@ export function adaptarPiezasAFormato(
 ): Pieza[] {
   if (piezas.length === 0) return [];
 
-  const relojOrigen =
-    opciones.mantenerZonaRelojOrigen ??
-    opciones.mantenerZonaReloj ??
-    formatoOrigen.esPantallaBloqueo;
-  const relojDestino =
-    opciones.mantenerZonaRelojDestino ??
-    opciones.mantenerZonaReloj ??
-    formatoDestino.esPantallaBloqueo;
-
-  if (formatoOrigen.id === formatoDestino.id && relojOrigen === relojDestino) {
+  const t = calcularTransformacionFormato(formatoOrigen, formatoDestino, opciones);
+  if (t.escala === 1 && t.origenX === 0 && t.destinoX === 0) {
     return piezas.map((pieza) => ({ ...pieza }));
   }
 
-  const { areaUtil: origen } = calcularZonaSegura(formatoOrigen, {
-    mantenerZonaReloj: relojOrigen,
-  });
-  const { areaUtil: destino } = calcularZonaSegura(formatoDestino, {
-    mantenerZonaReloj: relojDestino,
-  });
-
-  const escala = Math.min(destino.ancho / origen.ancho, destino.alto / origen.alto);
-  const anchoEscalado = origen.ancho * escala;
-  const altoEscalado = origen.alto * escala;
-  const offsetX = destino.x + (destino.ancho - anchoEscalado) / 2;
-  const offsetY = destino.y + (destino.alto - altoEscalado) / 2;
-
   return piezas.map((pieza) => ({
     ...pieza,
-    x: Math.round(offsetX + (pieza.x - origen.x) * escala),
-    y: Math.round(offsetY + (pieza.y - origen.y) * escala),
-    ancho: Math.max(16, Math.round(pieza.ancho * escala)),
-    alto: Math.max(16, Math.round(pieza.alto * escala)),
+    x: Math.round(t.destinoX + (pieza.x - t.origenX) * t.escala),
+    y: Math.round(t.destinoY + (pieza.y - t.origenY) * t.escala),
+    ancho: Math.max(16, Math.round(pieza.ancho * t.escala)),
+    alto: Math.max(16, Math.round(pieza.alto * t.escala)),
   }));
 }
 
