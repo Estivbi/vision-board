@@ -10,7 +10,7 @@ function normalizarTexto(texto: string): string {
 }
 
 const RAICES_PROHIBIDAS =
-  /(manifest|atra[eiy]|univers|abundanc|energ|vibrac|garant|milagr|conseguiras|lograras)/i;
+  /(manifest|atra[eiy]|univers|abundanc|energ|vibrac|garant|milagr|conseguiras|lograr|ayuda a|facilita|mejores decisiones)/i;
 
 describe('catálogo de páginas temáticas SEO', () => {
   it('cubre exactamente los 8 slugs definidos en la especificación sin duplicados', () => {
@@ -54,6 +54,7 @@ describe('catálogo de páginas temáticas SEO', () => {
     for (const tematica of TEMATICAS) {
       const textos = [
         tematica.etiquetaCorta,
+        tematica.resumen,
         tematica.titulo,
         tematica.metaDescription,
         tematica.h1,

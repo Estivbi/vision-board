@@ -1,11 +1,13 @@
 import { componerAutomaticamente } from '../composicion/autoComposicion';
 import {
+  AREAS_VIDA,
   obtenerPaletaPorId,
   obtenerPlantillaPorId,
   PLANTILLAS_APROBADAS,
 } from '../composicion/plantillas';
 import {
   VERSION_ESQUEMA_ACTUAL,
+  type AreaVida,
   type FondoTablero,
   type FormatoExportacion,
   type Pieza,
@@ -115,6 +117,79 @@ export function crearEstadoInicial(opciones: OpcionesEstadoInicial = {}): Estado
     presente,
     futuro: [],
     seleccionId: null,
+  };
+}
+
+export interface ParametrosUrlEditor {
+  readonly plantillaId: string | undefined;
+  readonly area: AreaVida | undefined;
+}
+
+/**
+ * Parsea y valida `?plantilla=` y `?area=` contra las listas cerradas del producto
+ * (solo plantillas aprobadas y áreas válidas), ignorando borradores o valores arbitrarios.
+ */
+export function parsearParametrosUrlEditor(search: string): ParametrosUrlEditor {
+  const params = new URLSearchParams(search);
+  const plantillaParam = params.get('plantilla');
+  const areaParam = params.get('area');
+
+  return {
+    plantillaId: PLANTILLAS_APROBADAS.find((p) => p.id === plantillaParam)?.id,
+    area: AREAS_VIDA.find((a) => a.id === areaParam)?.id,
+  };
+}
+
+/**
+ * Resuelve el estado inicial del editor combinando el tablero guardado en localStorage
+ * con una posible plantilla sugerida por URL (`?plantilla=...`).
+ *
+ * Invariante: si el usuario ya tiene piezas guardadas, NUNCA se pisa su tablero.
+ * Si el tablero guardado está vacío y llega una plantilla aprobada, se aplica conservando
+ * el formato elegido previamente.
+ */
+export function resolverEstadoInicialConUrl(
+  guardado: Tablero | null,
+  plantillaUrl: string | undefined,
+): { estado: EstadoEditor; conservoGuardadoConPiezas: boolean } {
+  const plantillaAprobada = plantillaUrl
+    ? PLANTILLAS_APROBADAS.find((p) => p.id === plantillaUrl)?.id
+    : undefined;
+
+  if (guardado && guardado.piezas.length > 0) {
+    return {
+      estado: {
+        pasado: [],
+        presente: guardado,
+        futuro: [],
+        seleccionId: null,
+      },
+      conservoGuardadoConPiezas: Boolean(plantillaAprobada),
+    };
+  }
+
+  if (guardado && !plantillaAprobada) {
+    return {
+      estado: {
+        pasado: [],
+        presente: guardado,
+        futuro: [],
+        seleccionId: null,
+      },
+      conservoGuardadoConPiezas: false,
+    };
+  }
+
+  return {
+    estado: crearEstadoInicial(
+      plantillaAprobada
+        ? {
+            plantillaId: plantillaAprobada,
+            ...(guardado ? { formatoId: guardado.formatoId } : {}),
+          }
+        : {},
+    ),
+    conservoGuardadoConPiezas: false,
   };
 }
 

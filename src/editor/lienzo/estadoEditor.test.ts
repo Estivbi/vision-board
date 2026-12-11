@@ -7,7 +7,9 @@ import {
   PASO_TECLADO_NORMAL,
   PASO_TECLADO_RAPIDO,
   crearEstadoInicial,
+  parsearParametrosUrlEditor,
   reducerEditor,
+  resolverEstadoInicialConUrl,
 } from './estadoEditor';
 
 function crearPiezaTextoPrueba(id: string, contenido = 'Meta 2027'): PiezaTexto {
@@ -270,5 +272,42 @@ describe('estadoEditor (reducer puro e historial)', () => {
     expect(reiniciado.presente.plantillaId).toBe('editorial-papel');
     expect(reiniciado.pasado).toHaveLength(0);
     expect(reiniciado.seleccionId).toBeNull();
+  });
+
+  it('valida parámetros de URL contra listas cerradas y nunca pisa un tablero con piezas', () => {
+    expect(parsearParametrosUrlEditor('?plantilla=nocturno-oled&area=dinero')).toEqual({
+      plantillaId: 'nocturno-oled',
+      area: 'dinero',
+    });
+    // Rechaza plantillas borrador o áreas desconocidas
+    expect(parsearParametrosUrlEditor('?plantilla=costa-serena&area=inventada')).toEqual({
+      plantillaId: undefined,
+      area: undefined,
+    });
+
+    // 1) Tablero guardado con piezas: nunca se sobrescribe al abrir con ?plantilla=
+    const guardadoConPiezas = {
+      ...crearEstadoInicial({ plantillaId: 'editorial-papel' }).presente,
+      piezas: [crearPiezaTextoPrueba('p1', 'Mi meta guardada')],
+    };
+    const resConPiezas = resolverEstadoInicialConUrl(guardadoConPiezas, 'nocturno-oled');
+    expect(resConPiezas.estado.presente.plantillaId).toBe('editorial-papel');
+    expect(resConPiezas.estado.presente.piezas).toHaveLength(1);
+    expect(resConPiezas.conservoGuardadoConPiezas).toBe(true);
+
+    // 2) Tablero guardado vacío: aplica la plantilla de URL pero conserva el formato elegido
+    const guardadoVacioEscritorio = crearEstadoInicial({
+      plantillaId: 'editorial-papel',
+      formatoId: 'escritorio',
+    }).presente;
+    const resVacio = resolverEstadoInicialConUrl(guardadoVacioEscritorio, 'polaroid-diario');
+    expect(resVacio.estado.presente.plantillaId).toBe('polaroid-diario');
+    expect(resVacio.estado.presente.formatoId).toBe('escritorio');
+    expect(resVacio.conservoGuardadoConPiezas).toBe(false);
+
+    // 3) Sin tablero guardado: aplica plantilla de URL válida
+    const resSinGuardado = resolverEstadoInicialConUrl(null, 'nocturno-oled');
+    expect(resSinGuardado.estado.presente.plantillaId).toBe('nocturno-oled');
+    expect(resSinGuardado.conservoGuardadoConPiezas).toBe(false);
   });
 });

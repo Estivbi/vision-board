@@ -3,12 +3,14 @@ import { expect, test } from '@playwright/test';
 test.describe('Portada editorial, páginas temáticas y SEO técnico', () => {
   test('navega desde portada a una temática y abre /crear con plantilla y área precargadas', async ({
     page,
+    baseURL,
   }) => {
+    const origenPermitido = new URL(baseURL ?? 'http://127.0.0.1:4322').origin;
     const peticionesExternas: string[] = [];
     page.on('request', (req) => {
       const url = req.url();
       if (
-        !url.startsWith('http://127.0.0.1:4322') &&
+        !url.startsWith(origenPermitido) &&
         !url.startsWith('blob:') &&
         !url.startsWith('data:')
       ) {
@@ -49,7 +51,35 @@ test.describe('Portada editorial, páginas temáticas y SEO técnico', () => {
     expect(peticionesExternas).toEqual([]);
   });
 
-  test('expone sitemap.xml, robots.txt y páginas legales accesibles', async ({ request, page }) => {
+  test('no sobrescribe un tablero guardado con piezas al abrir /crear?plantilla=...', async ({
+    page,
+  }) => {
+    await page.goto('/crear');
+    // Añadir una frase sugerida para que el tablero tenga piezas y esperar al debounce en localStorage
+    await page.getByRole('button', { name: /Conocer la costa en otoño/i }).click();
+    await page.waitForFunction(() =>
+      (window.localStorage.getItem('vision-board:tablero:v1') ?? '').includes(
+        'Conocer la costa en otoño',
+      ),
+    );
+
+    // Volver con otra plantilla sugerida por URL: debe respetar Editorial Papel y la pieza guardada
+    await page.goto('/crear?plantilla=nocturno-oled&area=dinero');
+    await expect(page.locator('#selector-area')).toHaveValue('dinero');
+    await page.getByRole('button', { name: 'Estilo', exact: true }).first().click();
+    await expect(page.getByRole('button', { name: /Editorial Papel/i }).first()).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    await expect(page.getByRole('status')).toContainText('Has vuelto a tu tablero guardado');
+    await page.getByRole('button', { name: /^Capas/i }).first().click();
+    await expect(page.getByText(/Conocer la costa/i)).toBeVisible();
+  });
+
+  test('expone sitemap.xml, robots.txt, noindex en preview y páginas legales accesibles', async ({
+    request,
+    page,
+  }) => {
     const sitemap = await request.get('/sitemap.xml');
     expect(sitemap.ok()).toBe(true);
     const xml = await sitemap.text();
@@ -60,7 +90,13 @@ test.describe('Portada editorial, páginas temáticas y SEO técnico', () => {
 
     const robots = await request.get('/robots.txt');
     expect(robots.ok()).toBe(true);
-    expect(await robots.text()).toContain('Disallow: /preview-plantillas');
+    expect(await robots.text()).toContain('Sitemap:');
+
+    await page.goto('/preview-plantillas');
+    await expect(page.locator('meta[name="robots"]')).toHaveAttribute(
+      'content',
+      'noindex, nofollow',
+    );
 
     await page.goto('/privacidad');
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Política de privacidad');

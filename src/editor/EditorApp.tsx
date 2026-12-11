@@ -21,7 +21,12 @@ import type { AreaVida, Pieza } from './composicion/tipos';
 import { obtenerFormatoPorId } from './exportacion/formatos';
 import { ModalExportacion } from './exportacion/ModalExportacion';
 import { calcularZonaSegura } from './exportacion/zonaSegura';
-import { crearEstadoInicial, reducerEditor } from './lienzo/estadoEditor';
+import {
+  parsearParametrosUrlEditor,
+  reducerEditor,
+  resolverEstadoInicialConUrl,
+  type ParametrosUrlEditor,
+} from './lienzo/estadoEditor';
 import { LienzoKonva } from './lienzo/LienzoKonva';
 import { procesarArchivoImagenLocal } from './lienzo/procesarImagen';
 import {
@@ -53,26 +58,6 @@ function crearIdUnico(prefijo: string): string {
 }
 
 /**
- * Lee `?plantilla=` y `?area=` al llegar desde la portada o una página temática SEO.
- * Valida contra las plantillas aprobadas y áreas existentes para ignorar parámetros desconocidos.
- */
-function leerParametrosUrlIniciales(): {
-  plantillaId: string | undefined;
-  area: AreaVida | undefined;
-} {
-  if (typeof window === 'undefined') {
-    return { plantillaId: undefined, area: undefined };
-  }
-  const params = new URLSearchParams(window.location.search);
-  const plantillaParam = params.get('plantilla');
-  const areaParam = params.get('area');
-
-  const plantillaValida = PLANTILLAS_APROBADAS.find((p) => p.id === plantillaParam)?.id;
-  const areaValida = AREAS_VIDA.find((a) => a.id === areaParam)?.id;
-  return { plantillaId: plantillaValida, area: areaValida };
-}
-
-/**
  * Isla React principal del editor (/crear).
  *
  * En móvil ocupa exactamente 100dvh sin scroll de página: el lienzo permanece
@@ -81,37 +66,30 @@ function leerParametrosUrlIniciales(): {
  * directamente la galería en un toque. En escritorio usa dos columnas.
  */
 export function EditorApp() {
-  const paramsInicialesRef = useRef<{
-    plantillaId: string | undefined;
-    area: AreaVida | undefined;
-  } | null>(null);
+  const paramsInicialesRef = useRef<ParametrosUrlEditor | null>(null);
   if (paramsInicialesRef.current === null) {
-    paramsInicialesRef.current = leerParametrosUrlIniciales();
+    paramsInicialesRef.current =
+      typeof window === 'undefined'
+        ? { plantillaId: undefined, area: undefined }
+        : parsearParametrosUrlEditor(window.location.search);
   }
 
   // Inicialización síncrona desde localStorage para evitar parpadeo vacío o pérdida
   // de ediciones si IndexedDB tarda o falla al cargar. Solo aplicamos `?plantilla=`
   // cuando el tablero está vacío para no pisar nunca el trabajo guardado del usuario.
-  const [estado, dispatch] = useReducer(reducerEditor, undefined, () => {
-    const guardado = leerTableroLocal();
-    const plantillaUrl = paramsInicialesRef.current?.plantillaId;
-    if (guardado && (guardado.piezas.length > 0 || !plantillaUrl)) {
-      return {
-        pasado: [],
-        presente: guardado,
-        futuro: [],
-        seleccionId: null,
-      };
-    }
-    return crearEstadoInicial(
-      plantillaUrl
-        ? {
-            plantillaId: plantillaUrl,
-            ...(guardado ? { formatoId: guardado.formatoId } : {}),
-          }
-        : {},
+  const resolucionInicialRef = useRef<ReturnType<typeof resolverEstadoInicialConUrl> | null>(null);
+  if (resolucionInicialRef.current === null) {
+    resolucionInicialRef.current = resolverEstadoInicialConUrl(
+      leerTableroLocal(),
+      paramsInicialesRef.current.plantillaId,
     );
-  });
+  }
+
+  const [estado, dispatch] = useReducer(
+    reducerEditor,
+    undefined,
+    () => resolucionInicialRef.current!.estado,
+  );
   const [seccionEscritorio, setSeccionEscritorio] = useState<SeccionPanel>('texto');
   const [panelMovilAbierto, setPanelMovilAbierto] = useState<SeccionPanel | null>(null);
   const [areaActiva, setAreaActiva] = useState<AreaVida>(
@@ -119,7 +97,11 @@ export function EditorApp() {
   );
   const [textoNuevo, setTextoNuevo] = useState('');
   const [urlsImagenes, setUrlsImagenes] = useState<Record<string, string>>({});
-  const [anuncio, setAnuncio] = useState('');
+  const [anuncio, setAnuncio] = useState(() =>
+    resolucionInicialRef.current?.conservoGuardadoConPiezas
+      ? 'Has vuelto a tu tablero guardado. Puedes cambiar de plantilla desde Estilo cuando quieras.'
+      : '',
+  );
   const [mensajeError, setMensajeError] = useState<string | null>(null);
   const [arrastrandoArchivo, setArrastrandoArchivo] = useState(false);
   const [estadoGuardado, setEstadoGuardado] = useState<'listo' | 'guardado' | 'error'>('listo');

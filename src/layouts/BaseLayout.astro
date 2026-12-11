@@ -68,7 +68,21 @@ function serializarJsonLd(
 
     <title>{title}</title>
   </head>
-  <body class="min-h-screen bg-[var(--color-fondo)] text-[var(--color-tinta)]">
+  <body
+    class={
+      ocultarChrome
+        ? 'bg-[var(--color-fondo)] text-[var(--color-tinta)]'
+        : 'min-h-dvh bg-[var(--color-fondo)] text-[var(--color-tinta)]'
+    }
+  >
+    {!ocultarChrome && (
+      <a
+        href="#contenido-principal"
+        class="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:rounded-md focus:bg-[var(--color-tinta)] focus:px-4 focus:py-2 focus:text-sm focus:text-[var(--color-fondo)]"
+      >
+        Saltar al contenido
+      </a>
+    )}
     {!ocultarChrome && (
       <header class="border-b border-[var(--color-borde)] bg-[var(--color-fondo)]/95">
         <div class="mx-auto flex max-w-5xl items-center justify-between gap-4 px-5 py-4 sm:px-6">
@@ -118,18 +132,30 @@ function serializarJsonLd(
           </div>
           <nav
             aria-label="Enlaces legales y principales"
-            class="flex flex-wrap gap-x-5 gap-y-2 text-xs"
+            class="flex flex-wrap gap-x-4 gap-y-1 text-xs"
           >
-            <a href="/crear" class="hover:text-[var(--color-tinta)]">
+            <a
+              href="/crear"
+              class="inline-flex min-h-7 items-center py-1 hover:text-[var(--color-tinta)]"
+            >
               Abrir editor
             </a>
-            <a href="/#tematicas" class="hover:text-[var(--color-tinta)]">
+            <a
+              href="/#tematicas"
+              class="inline-flex min-h-7 items-center py-1 hover:text-[var(--color-tinta)]"
+            >
               Plantillas por tema
             </a>
-            <a href="/privacidad" class="hover:text-[var(--color-tinta)]">
+            <a
+              href="/privacidad"
+              class="inline-flex min-h-7 items-center py-1 hover:text-[var(--color-tinta)]"
+            >
               Privacidad
             </a>
-            <a href="/terminos" class="hover:text-[var(--color-tinta)]">
+            <a
+              href="/terminos"
+              class="inline-flex min-h-7 items-center py-1 hover:text-[var(--color-tinta)]"
+            >
               Términos de uso
             </a>
           </nav>

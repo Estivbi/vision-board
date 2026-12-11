@@ -9,13 +9,14 @@ import path from 'node:path';
  */
 
 const DIST_DIR = path.resolve('dist');
-const SCRIPT_TAG_RE = /<script\b([^>]*)>/gi;
+const SCRIPT_TAG_RE = /<script\b([^>]*)>([\s\S]*?)<\/script>/gi;
 const JSON_LD_TYPE_RE = /\btype=["']application\/ld\+json["']/i;
 const SRC_ATTR_RE = /\bsrc\s*=/i;
 const EXTERNAL_SRC_RE = /\bsrc=["'](?:https?:)?\/\//i;
 const LINK_TAG_RE = /<link\b([^>]*)>/gi;
 const EXTERNAL_HREF_RE = /\bhref=["'](?:https?:)?\/\//i;
 const CANONICAL_REL_RE = /\brel=["']canonical["']/i;
+const INLINE_STYLE_RE = /<style\b[^>]*>([\s\S]*?)<\/style>/gi;
 const EXTERNAL_CSS_URL_RE = /url\(\s*["']?(?:https?:)?\/\//i;
 const EXTERNAL_CSS_IMPORT_RE = /@import\s+(?:url\(\s*)?["']?(?:https?:)?\/\//i;
 
@@ -46,11 +47,26 @@ for (const archivo of archivos) {
     if (!esEditor) {
       for (const coincidencia of contenido.matchAll(SCRIPT_TAG_RE)) {
         const atributos = coincidencia[1] ?? '';
+        const cuerpo = coincidencia[2] ?? '';
         const esJsonLdValido = JSON_LD_TYPE_RE.test(atributos) && !SRC_ATTR_RE.test(atributos);
         if (!esJsonLdValido) {
           errores.push(`${relativo}: contiene <script> ejecutable fuera de /crear`);
           break;
         }
+        try {
+          JSON.parse(cuerpo);
+        } catch {
+          errores.push(`${relativo}: contiene JSON-LD inválido`);
+          break;
+        }
+      }
+    }
+
+    for (const estilo of contenido.matchAll(INLINE_STYLE_RE)) {
+      const cssInline = estilo[1] ?? '';
+      if (EXTERNAL_CSS_URL_RE.test(cssInline) || EXTERNAL_CSS_IMPORT_RE.test(cssInline)) {
+        errores.push(`${relativo}: contiene recurso externo en <style> inline`);
+        break;
       }
     }
 

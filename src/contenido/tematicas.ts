@@ -16,6 +16,7 @@ export interface PreguntaFrecuente {
 export interface PaginaTematica {
   readonly slug: string;
   readonly etiquetaCorta: string;
+  readonly resumen: string;
   readonly titulo: string;
   readonly metaDescription: string;
   readonly h1: string;
@@ -31,6 +32,7 @@ export const TEMATICAS: readonly PaginaTematica[] = [
   {
     slug: '2027',
     etiquetaCorta: 'Vision board 2027',
+    resumen: 'Reúne tus prioridades del año en una sola pantalla de bloqueo.',
     titulo: 'Vision board 2027 · Crea tu tablero de metas gratis',
     metaDescription:
       'Diseña tu vision board 2027 en minutos y descárgalo como fondo de pantalla para tu móvil. Gratis, sin registro y con tus fotos siempre en tu dispositivo.',
@@ -71,12 +73,13 @@ export const TEMATICAS: readonly PaginaTematica[] = [
   {
     slug: 'viajes',
     etiquetaCorta: 'Viajes',
+    resumen: 'Destinos pendientes, rutas de montaña y escapadas en formato cuaderno.',
     titulo: 'Vision board de viajes · Planifica tus próximos destinos',
     metaDescription:
       'Crea un vision board de viajes con tus destinos pendientes y escapadas del año. Gratis, sin cuenta y adaptado a la pantalla de bloqueo del móvil.',
     h1: 'Vision board de viajes para recordar tus próximos destinos',
     intro:
-      'Reúne en un collage limpio las ciudades, rutas de montaña o escapadas de fin de semana que quieres preparar este año. Verlo a diario te ayuda a reservar fechas y ahorrar con intención.',
+      'Reúne en un collage limpio las ciudades, rutas de montaña o escapadas de fin de semana que quieres preparar este año, para tener tus próximos destinos a la vista cuando organices fechas.',
     plantillaId: 'polaroid-diario',
     area: 'viajes',
     ideasVisuales: [
@@ -111,12 +114,13 @@ export const TEMATICAS: readonly PaginaTematica[] = [
   {
     slug: 'dinero',
     etiquetaCorta: 'Dinero y ahorro',
+    resumen: 'Ordena tus metas de ahorro, presupuesto y proyectos con claridad.',
     titulo: 'Vision board de dinero y ahorro · Visualiza tus objetivos financieros',
     metaDescription:
       'Crea un vision board de ahorro y finanzas personales sin promesas vacías. Ordena tus metas de presupuesto, colchón de tranquilidad y proyectos.',
     h1: 'Vision board de dinero para ordenar tus objetivos de ahorro',
     intro:
-      'Pon cara concreta a tu presupuesto: un colchón de tranquilidad, cancelar una deuda, preparar una mudanza o ahorrar para un proyecto propio. Un recordatorio visual ayuda a tomar mejores decisiones cotidianas.',
+      'Pon cara concreta a tu presupuesto: un colchón de tranquilidad, cancelar una deuda, preparar una mudanza o ahorrar para un proyecto propio. Un recordatorio visual para tener presentes tus prioridades de gasto.',
     plantillaId: 'nocturno-oled',
     area: 'dinero',
     ideasVisuales: [
@@ -132,9 +136,9 @@ export const TEMATICAS: readonly PaginaTematica[] = [
     ],
     preguntasFrecuentes: [
       {
-        pregunta: '¿Sirve de algo un tablero visual para las finanzas personales?',
+        pregunta: '¿Para qué usar un tablero visual con las finanzas personales?',
         respuesta:
-          'No sustituye a un presupuesto ni promete ingresos, pero recordar visualmente para qué ahorras facilita mantener el hábito en el día a día.',
+          'No sustituye a un presupuesto ni promete ingresos: sirve simplemente como recordatorio visual del destino concreto de tu ahorro.',
       },
       {
         pregunta: '¿Es seguro poner objetivos personales de ahorro en esta web?',
@@ -151,6 +155,7 @@ export const TEMATICAS: readonly PaginaTematica[] = [
   {
     slug: 'salud',
     etiquetaCorta: 'Salud y hábitos',
+    resumen: 'Rutinas diarias de movimiento, descanso y cocina en casa.',
     titulo: 'Vision board de salud y hábitos · Cuida tu rutina diaria',
     metaDescription:
       'Diseña un vision board de salud, descanso y hábitos sostenibles. Sin cuentas ni seguimiento: guarda tu fondo de pantalla en segundos.',
@@ -191,12 +196,13 @@ export const TEMATICAS: readonly PaginaTematica[] = [
   {
     slug: 'pareja',
     etiquetaCorta: 'Pareja y relaciones',
+    resumen: 'Planes compartidos, escapadas y pequeños rituales semanales.',
     titulo: 'Vision board de pareja y relaciones · Cuida el tiempo compartido',
     metaDescription:
       'Crea un vision board de pareja o relaciones personales con planes compartidos, viajes y pequeños rituales cotidianos. Gratis y 100 % privado.',
     h1: 'Vision board de pareja para dar espacio a vuestros planes',
     intro:
-      'Tanto si lo preparas en pareja como si quieres cuidar mejor tus vínculos con amistades y familia, un tablero visual ayuda a recordar los planes que queréis compartir sin dejar que la rutina los aplace.',
+      'Tanto si lo preparas en pareja como si quieres cuidar tus vínculos con amistades y familia, un tablero visual reúne en una sola pantalla los planes que queréis compartir este año.',
     plantillaId: 'polaroid-diario',
     area: 'relaciones',
     ideasVisuales: [
@@ -231,6 +237,7 @@ export const TEMATICAS: readonly PaginaTematica[] = [
   {
     slug: 'nuevo-hogar',
     etiquetaCorta: 'Nuevo hogar',
+    resumen: 'Referencias de luz, materiales y orden para tu mudanza o reforma.',
     titulo: 'Vision board de nuevo hogar · Organiza tu mudanza o reforma',
     metaDescription:
       'Diseña un vision board para tu nuevo hogar, decoración o reforma. Reúne referencias de luz, materiales y orden en un tablero privado.',
@@ -271,12 +278,13 @@ export const TEMATICAS: readonly PaginaTematica[] = [
   {
     slug: 'estudios',
     etiquetaCorta: 'Estudios',
+    resumen: 'Organiza lecturas, oposiciones, idiomas y bloques de práctica.',
     titulo: 'Vision board de estudios · Mantén el foco en tu formación',
     metaDescription:
       'Crea un vision board de estudios, oposiciones o idiomas. Visualiza tu rutina de lectura y bloques de práctica sin registro.',
     h1: 'Vision board de estudios para sostener tu ritmo de aprendizaje',
     intro:
-      'Ya sea una oposición, un idioma, un grado o un proyecto de lectura, tener a la vista tus metas de aprendizaje y tus bloques diarios de práctica te ayuda a mantener constancia semana a semana.',
+      'Ya sea una oposición, un idioma, un grado o un proyecto de lectura, reúne en una sola imagen tus metas de aprendizaje y tus bloques diarios de práctica para tenerlos presentes cada semana.',
     plantillaId: 'nocturno-oled',
     area: 'aprendizaje',
     ideasVisuales: [
@@ -311,6 +319,7 @@ export const TEMATICAS: readonly PaginaTematica[] = [
   {
     slug: 'carrera',
     etiquetaCorta: 'Carrera y proyectos',
+    resumen: 'Define habilidades, proyectos propios y prioridades profesionales.',
     titulo: 'Vision board de carrera · Define tus próximos pasos profesionales',
     metaDescription:
       'Crea un vision board de carrera profesional o proyecto propio. Ordena habilidades, hitos y prioridades del año en tu navegador.',
