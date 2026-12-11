@@ -127,3 +127,14 @@ Este documento recoge las decisiones técnicas relevantes del proyecto: el conte
 - **Consecuencias:**
   - Cero dependencias de producción añadidas en el Hito 4.
   - La fidelidad visual entre lienzo Konva y exportación offscreen depende de mantener sincronizados los estilos de marco y tipografía (compartidos mediante los tokens de `DESIGN.md` y `plantillas.ts`).
+
+---
+
+## ADR-010 · Planificador de 12 meses en DOM con `@dnd-kit/core`
+
+- **Estado:** Aceptada con OK de Carol (Hito 4b)
+- **Contexto:** El planificador anual necesita 12 meses con tarjetas reordenables en escritorio y móvil, accesibilidad por teclado y lector de pantalla, conversión desde piezas del vision board y exportación a fondos de mes y de año.
+- **Decisión:** Instalar `@dnd-kit/core@6.3.1` (~12 KB gzip, compatible con React 19, sensores de ratón, táctil con delay corto y teclado) exclusivamente en `/crear`, persistir en `localStorage` (`vision-board:planificador:v1`) y renderizar fondos de mes y año en Canvas 2D offscreen (`1170 × 2532` con zona del reloj y marca de agua). *Alternativa descartada:* HTML5 Drag & Drop nativo (soporte táctil deficiente en iOS Safari y sin sensor de teclado integrado).
+- **Consecuencias:**
+  - Cero JS añadido fuera de `/crear`.
+  - Borrar todos los datos locales limpia simultáneamente tablero, IndexedDB y planificador.
