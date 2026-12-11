@@ -24,8 +24,26 @@ import { calcularZonaSegura } from './exportacion/zonaSegura';
 import { crearEstadoInicial, reducerEditor } from './lienzo/estadoEditor';
 import { LienzoKonva } from './lienzo/LienzoKonva';
 import { procesarArchivoImagenLocal } from './lienzo/procesarImagen';
+import {
+  borrarPlanLocal,
+  guardarPlanLocal,
+  leerPlanLocal,
+} from './planificador/almacenPlanificador';
+import {
+  MESES_ANO,
+  anadirMeta,
+  alternarCompletada,
+  crearMetaDesdePieza,
+  crearPlanInicial,
+  eliminarMeta,
+  moverMetaAMes,
+  type NumeroMes,
+  type PlanAnual,
+} from './planificador/estadoPlanificador';
+import { PlanificadorAnual } from './planificador/PlanificadorAnual';
 
 type SeccionPanel = 'texto' | 'estilo' | 'capas' | 'proyecto';
+type ModoVistaEditor = 'tablero' | 'planificador';
 
 function crearIdUnico(prefijo: string): string {
   if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
@@ -68,6 +86,12 @@ export function EditorApp() {
   const [estadoGuardado, setEstadoGuardado] = useState<'listo' | 'guardado' | 'error'>('listo');
   const [confirmandoBorrado, setConfirmandoBorrado] = useState(false);
   const [modalExportarAbierto, setModalExportarAbierto] = useState(false);
+  const [modoVista, setModoVista] = useState<ModoVistaEditor>('tablero');
+  const [mesActivoPlan, setMesActivoPlan] = useState<NumeroMes>(1);
+  const [planAnual, setPlanAnual] = useState<PlanAnual>(
+    () => leerPlanLocal() ?? crearPlanInicial(2027),
+  );
+  const omitirProximoGuardadoPlanRef = useRef(true);
 
   const inputFotoRef = useRef<HTMLInputElement | null>(null);
   const inputProyectoRef = useRef<HTMLInputElement | null>(null);
@@ -94,6 +118,7 @@ export function EditorApp() {
 
   const tablero = estado.presente;
   const tableroInicialRef = useRef(tablero);
+  const planInicialRef = useRef(planAnual);
 
   // Carga de Blobs desde IndexedDB y registro del Service Worker PWA.
   useEffect(() => {
@@ -108,7 +133,10 @@ export function EditorApp() {
         }
         setUrlsImagenes(urls);
         setEstadoGuardado('guardado');
-        limpiarImagenesHuerfanasLocales(tableroInicialRef.current).catch(() => {
+        const idsPlan = planInicialRef.current.metas
+          .map((m) => m.imagenId)
+          .filter((id): id is string => Boolean(id));
+        limpiarImagenesHuerfanasLocales(tableroInicialRef.current, idsPlan).catch(() => {
           // Limpieza no crítica; ignoramos fallos transitorios de IDB.
         });
       } catch {
@@ -154,6 +182,14 @@ export function EditorApp() {
       botonCancelarBorradoRef.current?.focus();
     }
   }, [confirmandoBorrado]);
+
+  useEffect(() => {
+    if (omitirProximoGuardadoPlanRef.current) {
+      omitirProximoGuardadoPlanRef.current = false;
+      return;
+    }
+    guardarPlanLocal(planAnual);
+  }, [planAnual]);
   const formato = obtenerFormatoPorId(tablero.formatoId)!;
   const plantilla = obtenerPlantillaPorId(tablero.plantillaId)!;
   const paleta = obtenerPaletaPorId(tablero.paletaId)!;
@@ -237,7 +273,7 @@ export function EditorApp() {
 
   useEffect(() => {
     const manejarPaste = (e: ClipboardEvent) => {
-      if (modalExportarAbierto) return;
+      if (modalExportarAbierto || modoVista !== 'tablero') return;
       const items = e.clipboardData?.files;
       if (items && items.length > 0) {
         void importarArchivos(items);
@@ -245,7 +281,7 @@ export function EditorApp() {
     };
 
     const manejarTecladoGlobal = (e: KeyboardEvent) => {
-      if (modalExportarAbierto) return;
+      if (modalExportarAbierto || modoVista !== 'tablero') return;
       const objetivo = e.target as HTMLElement | null;
       const estaEnCampo =
         objetivo?.tagName === 'INPUT' ||
@@ -279,9 +315,13 @@ export function EditorApp() {
       window.removeEventListener('paste', manejarPaste);
       window.removeEventListener('keydown', manejarTecladoGlobal);
     };
-  }, [importarArchivos, modalExportarAbierto]);
+  }, [importarArchivos, modalExportarAbierto, modoVista]);
 
-  const anadirTexto = (contenido: string, variante: 'titulo' | 'cita' | 'etiqueta' = 'cita') => {
+  const anadirTexto = (
+    contenido: string,
+    variante: 'titulo' | 'cita' | 'etiqueta' = 'cita',
+    area?: AreaVida,
+  ) => {
     const limpio = contenido.trim();
     if (!limpio) return;
     const ancho = Math.round(areaUtil.ancho * 0.78);
@@ -296,6 +336,7 @@ export function EditorApp() {
         tipo: 'texto',
         contenido: limpio,
         variante,
+        ...(area ? { area } : {}),
         x: hueco.x,
         y: hueco.y,
         ancho: hueco.ancho,
@@ -365,7 +406,7 @@ export function EditorApp() {
   const manejarExportarProyecto = async () => {
     setMensajeError(null);
     try {
-      const blob = await exportarProyectoComoArchivo(tablero);
+      const blob = await exportarProyectoComoArchivo(tablero, planAnual);
       const url = URL.createObjectURL(blob);
       const enlace = document.createElement('a');
       enlace.href = url;
@@ -381,14 +422,21 @@ export function EditorApp() {
   const manejarImportarProyecto = async (archivo: File) => {
     setMensajeError(null);
     try {
-      const { tablero: restaurado, urlsImagenes: nuevasUrls } =
-        await importarProyectoDesdeArchivo(archivo);
+      const {
+        tablero: restaurado,
+        plan: planRestaurado,
+        urlsImagenes: nuevasUrls,
+      } = await importarProyectoDesdeArchivo(archivo);
       for (const url of Object.values(urlsRef.current)) {
         URL.revokeObjectURL(url);
       }
       omitirProximoGuardadoRef.current = true;
       setUrlsImagenes(nuevasUrls);
       dispatch({ tipo: 'CARGAR_TABLERO', tablero: restaurado });
+      if (planRestaurado) {
+        omitirProximoGuardadoPlanRef.current = true;
+        setPlanAnual(planRestaurado);
+      }
       setEstadoGuardado('guardado');
       setPanelMovilAbierto(null);
       setAnuncio('Proyecto importado correctamente en local.');
@@ -404,13 +452,17 @@ export function EditorApp() {
       timerGuardadoRef.current = null;
     }
     try {
+      // Borramos el planificador antes del await de IndexedDB para no dejar datos a medias si IDB falla.
+      borrarPlanLocal();
       await borrarTodosLosDatosLocales();
       for (const url of Object.values(urlsRef.current)) {
         URL.revokeObjectURL(url);
       }
       omitirProximoGuardadoRef.current = true;
+      omitirProximoGuardadoPlanRef.current = true;
       setUrlsImagenes({});
       dispatch({ tipo: 'REINICIAR_TABLERO' });
+      setPlanAnual(crearPlanInicial(2027));
       setConfirmandoBorrado(false);
       setPanelMovilAbierto(null);
       setEstadoGuardado('listo');
@@ -419,6 +471,13 @@ export function EditorApp() {
     } catch {
       setMensajeError('No se pudieron borrar los datos locales.');
     }
+  };
+
+  const convertirPiezaEnMeta = (pieza: Pieza) => {
+    const nuevaMeta = crearMetaDesdePieza(pieza, mesActivoPlan, crearIdUnico('meta'));
+    setPlanAnual((prev) => anadirMeta(prev, nuevaMeta));
+    const nombreMes = MESES_ANO[mesActivoPlan - 1]?.nombre ?? 'Enero';
+    setAnuncio(`Pieza añadida como meta en ${nombreMes}.`);
   };
 
   const renderContenidoSeccion = (seccion: SeccionPanel, esMovil: boolean) => {
@@ -477,7 +536,7 @@ export function EditorApp() {
                 <li key={frase}>
                   <button
                     type="button"
-                    onClick={() => anadirTexto(frase, 'cita')}
+                    onClick={() => anadirTexto(frase, 'cita', areaActiva)}
                     className="w-full rounded-md border border-[var(--color-borde)] bg-[var(--color-fondo)] px-2.5 py-2 text-left text-xs hover:bg-[var(--color-superficie-alt)]"
                   >
                     + {frase}
@@ -615,7 +674,8 @@ export function EditorApp() {
             ) : (
               <div className="flex flex-col gap-2 rounded-lg border border-[var(--color-acento)] bg-[var(--color-fondo)] p-2.5">
                 <p className="text-xs text-[var(--color-tinta)]">
-                  Se eliminarán el tablero y todas las fotos guardadas en este navegador.
+                  Se eliminarán el tablero, las fotos y las metas del planificador guardadas en este
+                  navegador.
                 </p>
                 <div className="grid grid-cols-2 gap-2">
                   <button
@@ -715,6 +775,13 @@ export function EditorApp() {
           )}
 
           <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5">
+            <button
+              type="button"
+              onClick={() => convertirPiezaEnMeta(piezaSeleccionada)}
+              className="min-h-[36px] shrink-0 rounded-md border border-[var(--color-borde)] bg-[var(--color-superficie-alt)] px-2.5 text-xs font-medium"
+            >
+              → Meta
+            </button>
             <button
               type="button"
               disabled={piezaSeleccionada.bloqueada}
@@ -959,13 +1026,20 @@ export function EditorApp() {
           </button>
           <button
             type="button"
+            onClick={() => convertirPiezaEnMeta(piezaSeleccionada)}
+            className="col-span-2 min-h-[40px] rounded border border-[var(--color-borde)] bg-[var(--color-superficie-alt)] py-1.5 text-xs font-medium"
+          >
+            Convertir en meta del planificador
+          </button>
+          <button
+            type="button"
             disabled={piezaSeleccionada.bloqueada}
             onClick={() => {
               dispatch({ tipo: 'ELIMINAR_PIEZA', id: piezaSeleccionada.id });
               setAnuncio('Pieza eliminada.');
               lienzoRef.current?.focus();
             }}
-            className="min-h-[40px] rounded border border-[var(--color-acento)] py-1.5 text-xs text-[var(--color-acento)] disabled:opacity-40"
+            className="col-span-2 min-h-[40px] rounded border border-[var(--color-acento)] py-1.5 text-xs text-[var(--color-acento)] disabled:opacity-40"
           >
             Eliminar
           </button>
@@ -979,13 +1053,13 @@ export function EditorApp() {
       className="flex h-[100dvh] w-full flex-col overflow-hidden lg:h-auto lg:gap-4 lg:overflow-visible lg:pb-8"
       onDragOver={(e) => {
         e.preventDefault();
-        setArrastrandoArchivo(true);
+        if (modoVista === 'tablero') setArrastrandoArchivo(true);
       }}
       onDragLeave={() => setArrastrandoArchivo(false)}
       onDrop={(e) => {
         e.preventDefault();
         setArrastrandoArchivo(false);
-        if (e.dataTransfer.files.length > 0) {
+        if (modoVista === 'tablero' && e.dataTransfer.files.length > 0) {
           void importarArchivos(e.dataTransfer.files);
         }
       }}
@@ -1026,8 +1100,8 @@ export function EditorApp() {
         {anuncio}
       </div>
 
-      {/* Barra superior compacta en móvil, amplia en escritorio */}
-      <header className="flex shrink-0 items-center justify-between gap-2 border-b border-[var(--color-borde)] bg-[var(--color-superficie)] px-3 py-2 lg:rounded-xl lg:border lg:px-4 lg:py-3 lg:shadow-xs">
+      {/* Barra superior compacta en móvil (2 filas limpias), 1 fila en escritorio */}
+      <header className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-[var(--color-borde)] bg-[var(--color-superficie)] px-3 py-2 lg:flex-nowrap lg:rounded-xl lg:border lg:px-4 lg:py-3 lg:shadow-xs">
         <div className="min-w-0">
           <h1 className="truncate font-[family-name:var(--font-serif-editorial)] text-base leading-tight lg:text-2xl">
             Tu vision board
@@ -1040,59 +1114,92 @@ export function EditorApp() {
           </p>
         </div>
 
-        <div className="flex shrink-0 items-center gap-1.5 lg:gap-2">
+        <div
+          role="group"
+          aria-label="Cambiar entre tablero y planificador"
+          className="order-last grid w-full grid-cols-2 rounded-lg bg-[var(--color-superficie-alt)] p-0.5 lg:order-none lg:inline-flex lg:w-auto lg:shrink-0"
+        >
           <button
             type="button"
-            aria-pressed={panelMovilAbierto === 'proyecto'}
-            onClick={() => alternarPanelMovil('proyecto')}
-            className="min-h-[36px] rounded-md border border-[var(--color-borde)] bg-[var(--color-fondo)] px-2.5 text-xs lg:hidden"
+            aria-pressed={modoVista === 'tablero'}
+            onClick={() => setModoVista('tablero')}
+            className={`min-h-[36px] rounded-md px-2.5 text-xs font-medium ${
+              modoVista === 'tablero'
+                ? 'bg-[var(--color-superficie)] text-[var(--color-tinta)] shadow-xs'
+                : 'text-[var(--color-tinta-suave)]'
+            }`}
           >
-            Datos
+            Tablero
           </button>
           <button
             type="button"
-            disabled={estado.pasado.length === 0}
-            onClick={() => {
-              dispatch({ tipo: 'DESHACER' });
-              setAnuncio('Cambio deshecho.');
-            }}
-            aria-label="Deshacer"
-            className="min-h-[36px] rounded-md border border-[var(--color-borde)] bg-[var(--color-fondo)] px-2.5 text-xs disabled:opacity-40 lg:px-3 lg:text-sm"
+            aria-pressed={modoVista === 'planificador'}
+            onClick={() => setModoVista('planificador')}
+            className={`min-h-[36px] rounded-md px-2.5 text-xs font-medium ${
+              modoVista === 'planificador'
+                ? 'bg-[var(--color-superficie)] text-[var(--color-tinta)] shadow-xs'
+                : 'text-[var(--color-tinta-suave)]'
+            }`}
           >
-            ↶ <span className="hidden sm:inline">Deshacer</span>
-          </button>
-          <button
-            type="button"
-            disabled={estado.futuro.length === 0}
-            onClick={() => {
-              dispatch({ tipo: 'REHACER' });
-              setAnuncio('Cambio rehecho.');
-            }}
-            aria-label="Rehacer"
-            className="min-h-[36px] rounded-md border border-[var(--color-borde)] bg-[var(--color-fondo)] px-2.5 text-xs disabled:opacity-40 lg:px-3 lg:text-sm"
-          >
-            ↷ <span className="hidden sm:inline">Rehacer</span>
-          </button>
-          <button
-            type="button"
-            disabled={tablero.piezas.length === 0}
-            onClick={() => {
-              dispatch({ tipo: 'RECOMPONER' });
-              setAnuncio('Piezas reorganizadas con composición automática.');
-            }}
-            className="min-h-[36px] rounded-md border border-[var(--color-borde)] bg-[var(--color-fondo)] px-2.5 text-xs font-medium disabled:opacity-40 lg:px-3 lg:text-sm"
-          >
-            Recomponer
-          </button>
-          <button
-            ref={botonExportarRef}
-            type="button"
-            onClick={() => setModalExportarAbierto(true)}
-            className="min-h-[36px] rounded-md bg-[var(--color-acento)] px-3 text-xs font-medium text-white hover:bg-[var(--color-acento-hover)] lg:px-3.5 lg:text-sm"
-          >
-            Exportar
+            Plan ({planAnual.metas.length})
           </button>
         </div>
+
+        {modoVista === 'tablero' && (
+          <div className="flex shrink-0 items-center gap-1.5 lg:gap-2">
+            <button
+              type="button"
+              aria-pressed={panelMovilAbierto === 'proyecto'}
+              onClick={() => alternarPanelMovil('proyecto')}
+              className="min-h-[36px] rounded-md border border-[var(--color-borde)] bg-[var(--color-fondo)] px-2.5 text-xs lg:hidden"
+            >
+              Datos
+            </button>
+            <button
+              type="button"
+              disabled={estado.pasado.length === 0}
+              onClick={() => {
+                dispatch({ tipo: 'DESHACER' });
+                setAnuncio('Cambio deshecho.');
+              }}
+              aria-label="Deshacer"
+              className="min-h-[36px] rounded-md border border-[var(--color-borde)] bg-[var(--color-fondo)] px-2.5 text-xs disabled:opacity-40 lg:px-3 lg:text-sm"
+            >
+              ↶ <span className="hidden sm:inline">Deshacer</span>
+            </button>
+            <button
+              type="button"
+              disabled={estado.futuro.length === 0}
+              onClick={() => {
+                dispatch({ tipo: 'REHACER' });
+                setAnuncio('Cambio rehecho.');
+              }}
+              aria-label="Rehacer"
+              className="min-h-[36px] rounded-md border border-[var(--color-borde)] bg-[var(--color-fondo)] px-2.5 text-xs disabled:opacity-40 lg:px-3 lg:text-sm"
+            >
+              ↷ <span className="hidden sm:inline">Rehacer</span>
+            </button>
+            <button
+              type="button"
+              disabled={tablero.piezas.length === 0}
+              onClick={() => {
+                dispatch({ tipo: 'RECOMPONER' });
+                setAnuncio('Piezas reorganizadas con composición automática.');
+              }}
+              className="min-h-[36px] rounded-md border border-[var(--color-borde)] bg-[var(--color-fondo)] px-2.5 text-xs font-medium disabled:opacity-40 lg:px-3 lg:text-sm"
+            >
+              Recomponer
+            </button>
+            <button
+              ref={botonExportarRef}
+              type="button"
+              onClick={() => setModalExportarAbierto(true)}
+              className="min-h-[36px] rounded-md bg-[var(--color-acento)] px-3 text-xs font-medium text-white hover:bg-[var(--color-acento-hover)] lg:px-3.5 lg:text-sm"
+            >
+              Exportar
+            </button>
+          </div>
+        )}
       </header>
 
       {(mensajeError || estadoGuardado === 'error') && (
@@ -1105,184 +1212,214 @@ export function EditorApp() {
         </div>
       )}
 
-      {/* Cuerpo principal: en móvil flex-1 siempre visible; en escritorio 2 columnas */}
-      <div className="flex min-h-0 flex-1 flex-col lg:grid lg:grid-cols-[minmax(0,1fr)_360px] lg:items-start lg:gap-6">
-        {/* Área del lienzo: ocupa todo el espacio libre sobre el dock/sheet en móvil */}
-        <section
-          ref={lienzoRef}
-          aria-label="Lienzo del vision board"
-          aria-describedby="ayuda-lienzo"
-          tabIndex={0}
-          onKeyDown={manejarTecladoLienzo}
-          className={`flex min-h-0 flex-1 flex-col items-center justify-center bg-[var(--color-superficie-alt)] p-3 transition-colors lg:h-[680px] lg:rounded-2xl lg:border lg:p-6 ${
-            arrastrandoArchivo
-              ? 'border-2 border-dashed border-[var(--color-acento)]'
-              : 'lg:border-[var(--color-borde)]'
-          }`}
-        >
-          <div className="min-h-0 w-full flex-1">
-            <LienzoKonva
-              tablero={tablero}
-              formato={formato}
-              plantilla={plantilla}
-              paleta={paleta}
-              seleccionId={estado.seleccionId}
-              urlsImagenes={urlsImagenes}
-              mostrarRelojGuia={tablero.mantenerZonaReloj}
-              onSeleccionar={(id) => dispatch({ tipo: 'SELECCIONAR_PIEZA', id })}
-              onTransformar={(id, cambios, registrarHistorial) =>
-                dispatch(
-                  registrarHistorial === undefined
-                    ? { tipo: 'ACTUALIZAR_PIEZA', id, cambios }
-                    : { tipo: 'ACTUALIZAR_PIEZA', id, cambios, registrarHistorial },
-                )
-              }
-              onConfirmarHistorial={(estadoPrevio) =>
-                dispatch({ tipo: 'CONFIRMAR_HISTORIAL', estadoPrevio })
-              }
-            />
-          </div>
-
-          <p
-            id="ayuda-lienzo"
-            className="sr-only lg:not-sr-only lg:mt-3 lg:text-center lg:text-xs lg:text-[var(--color-tinta-suave)]"
-          >
-            {tablero.piezas.length === 0
-              ? 'Añade fotos o frases desde el panel (o arrastra y pega fotos aquí).'
-              : 'Arrastra, pellizca o usa teclado en el lienzo: flechas para mover, + y - para tamaño, Escape para soltar.'}
-          </p>
-        </section>
-
-        {/* Barra contextual compacta de pieza seleccionada en móvil (encima del dock) */}
-        <div className="shrink-0 lg:hidden">{renderControlesPieza(true)}</div>
-
-        {/* Sheet compacto desplegable en móvil: deja el lienzo entero visible arriba */}
-        {panelMovilAbierto && (
+      {/* Cuerpo principal: Planificador de 12 meses o Editor del tablero */}
+      {modoVista === 'planificador' ? (
+        <PlanificadorAnual
+          plan={planAnual}
+          mesActivo={mesActivoPlan}
+          paleta={paleta}
+          urlsImagenes={urlsImagenes}
+          idsImagenesActivasTablero={tablero.piezas
+            .filter((p): p is Extract<Pieza, { tipo: 'imagen' }> => p.tipo === 'imagen')
+            .map((p) => p.imagenId)}
+          onCambiarMesActivo={setMesActivoPlan}
+          onAnadirMeta={(titulo, mes, area) => {
+            setPlanAnual((prev) =>
+              anadirMeta(prev, { id: crearIdUnico('meta'), titulo, mes, area }),
+            );
+            setAnuncio(`Meta añadida en ${MESES_ANO[mes - 1]?.nombre}.`);
+          }}
+          onMoverMeta={(metaId, mesDestino) =>
+            setPlanAnual((prev) => moverMetaAMes(prev, metaId, mesDestino))
+          }
+          onAlternarCompletada={(metaId) =>
+            setPlanAnual((prev) => alternarCompletada(prev, metaId))
+          }
+          onEliminarMeta={(metaId) => {
+            setPlanAnual((prev) => eliminarMeta(prev, metaId));
+            setAnuncio('Meta eliminada del planificador.');
+          }}
+          onAnunciar={setAnuncio}
+        />
+      ) : (
+        <div className="flex min-h-0 flex-1 flex-col lg:grid lg:grid-cols-[minmax(0,1fr)_360px] lg:items-start lg:gap-6">
+          {/* Área del lienzo: ocupa todo el espacio libre sobre el dock/sheet en móvil */}
           <section
-            aria-label={`Panel de ${panelMovilAbierto}`}
-            className="max-h-[38dvh] shrink-0 overflow-y-auto border-t border-[var(--color-borde)] bg-[var(--color-superficie)] px-3 py-3 lg:hidden"
+            ref={lienzoRef}
+            aria-label="Lienzo del vision board"
+            aria-describedby="ayuda-lienzo"
+            tabIndex={0}
+            onKeyDown={manejarTecladoLienzo}
+            className={`flex min-h-0 flex-1 flex-col items-center justify-center bg-[var(--color-superficie-alt)] p-3 transition-colors lg:h-[680px] lg:rounded-2xl lg:border lg:p-6 ${
+              arrastrandoArchivo
+                ? 'border-2 border-dashed border-[var(--color-acento)]'
+                : 'lg:border-[var(--color-borde)]'
+            }`}
           >
-            <div className="mb-2 flex items-center justify-between">
-              <span className="text-xs font-medium tracking-wider text-[var(--color-tinta-suave)] uppercase">
-                {panelMovilAbierto === 'texto'
-                  ? 'Añadir texto'
-                  : panelMovilAbierto === 'estilo'
-                    ? 'Estilo y plantilla'
-                    : panelMovilAbierto === 'proyecto'
-                      ? 'Copia y datos locales'
-                      : `Capas (${tablero.piezas.length})`}
-              </span>
-              <button
-                type="button"
-                onClick={() => setPanelMovilAbierto(null)}
-                className="rounded px-2 py-0.5 text-xs text-[var(--color-tinta-suave)]"
-              >
-                Cerrar ✕
-              </button>
+            <div className="min-h-0 w-full flex-1">
+              <LienzoKonva
+                tablero={tablero}
+                formato={formato}
+                plantilla={plantilla}
+                paleta={paleta}
+                seleccionId={estado.seleccionId}
+                urlsImagenes={urlsImagenes}
+                mostrarRelojGuia={tablero.mantenerZonaReloj}
+                onSeleccionar={(id) => dispatch({ tipo: 'SELECCIONAR_PIEZA', id })}
+                onTransformar={(id, cambios, registrarHistorial) =>
+                  dispatch(
+                    registrarHistorial === undefined
+                      ? { tipo: 'ACTUALIZAR_PIEZA', id, cambios }
+                      : { tipo: 'ACTUALIZAR_PIEZA', id, cambios, registrarHistorial },
+                  )
+                }
+                onConfirmarHistorial={(estadoPrevio) =>
+                  dispatch({ tipo: 'CONFIRMAR_HISTORIAL', estadoPrevio })
+                }
+              />
             </div>
-            {renderContenidoSeccion(panelMovilAbierto, true)}
+
+            <p
+              id="ayuda-lienzo"
+              className="sr-only lg:not-sr-only lg:mt-3 lg:text-center lg:text-xs lg:text-[var(--color-tinta-suave)]"
+            >
+              {tablero.piezas.length === 0
+                ? 'Añade fotos o frases desde el panel (o arrastra y pega fotos aquí).'
+                : 'Arrastra, pellizca o usa teclado en el lienzo: flechas para mover, + y - para tamaño, Escape para soltar.'}
+            </p>
           </section>
-        )}
 
-        {/* Dock inferior fijo solo en móvil */}
-        <nav
-          aria-label="Acciones rápidas"
-          className="grid shrink-0 grid-cols-4 gap-1 border-t border-[var(--color-borde)] bg-[var(--color-superficie)] px-2 py-2 lg:hidden"
-        >
-          <button
-            type="button"
-            onClick={() => inputFotoRef.current?.click()}
-            className="min-h-[44px] rounded-lg bg-[var(--color-acento)] px-2 text-xs font-medium text-white"
-          >
-            + Foto
-          </button>
-          <button
-            type="button"
-            aria-pressed={panelMovilAbierto === 'texto'}
-            onClick={() => alternarPanelMovil('texto')}
-            className={`min-h-[44px] rounded-lg border px-2 text-xs font-medium ${
-              panelMovilAbierto === 'texto'
-                ? 'border-[var(--color-acento)] bg-[var(--color-superficie-alt)] text-[var(--color-tinta)]'
-                : 'border-[var(--color-borde)] bg-[var(--color-fondo)] text-[var(--color-tinta)]'
-            }`}
-          >
-            + Texto
-          </button>
-          <button
-            type="button"
-            aria-pressed={panelMovilAbierto === 'estilo'}
-            onClick={() => alternarPanelMovil('estilo')}
-            className={`min-h-[44px] rounded-lg border px-2 text-xs font-medium ${
-              panelMovilAbierto === 'estilo'
-                ? 'border-[var(--color-acento)] bg-[var(--color-superficie-alt)] text-[var(--color-tinta)]'
-                : 'border-[var(--color-borde)] bg-[var(--color-fondo)] text-[var(--color-tinta)]'
-            }`}
-          >
-            Estilo
-          </button>
-          <button
-            type="button"
-            aria-pressed={panelMovilAbierto === 'capas'}
-            onClick={() => alternarPanelMovil('capas')}
-            className={`min-h-[44px] rounded-lg border px-2 text-xs font-medium ${
-              panelMovilAbierto === 'capas'
-                ? 'border-[var(--color-acento)] bg-[var(--color-superficie-alt)] text-[var(--color-tinta)]'
-                : 'border-[var(--color-borde)] bg-[var(--color-fondo)] text-[var(--color-tinta)]'
-            }`}
-          >
-            Capas ({tablero.piezas.length})
-          </button>
-        </nav>
+          {/* Barra contextual compacta de pieza seleccionada en móvil (encima del dock) */}
+          <div className="shrink-0 lg:hidden">{renderControlesPieza(true)}</div>
 
-        {/* Panel lateral completo solo en escritorio */}
-        <aside
-          aria-label="Herramientas del editor"
-          className="hidden flex-col gap-4 rounded-2xl border border-[var(--color-borde)] bg-[var(--color-superficie)] p-4 shadow-xs lg:flex"
-        >
-          <button
-            type="button"
-            onClick={() => inputFotoRef.current?.click()}
-            className="w-full rounded-lg bg-[var(--color-acento)] px-4 py-2.5 text-sm font-medium text-white hover:bg-[var(--color-acento-hover)]"
-          >
-            + Elegir fotos del dispositivo
-          </button>
+          {/* Sheet compacto desplegable en móvil: deja el lienzo entero visible arriba */}
+          {panelMovilAbierto && (
+            <section
+              aria-label={`Panel de ${panelMovilAbierto}`}
+              className="max-h-[38dvh] shrink-0 overflow-y-auto border-t border-[var(--color-borde)] bg-[var(--color-superficie)] px-3 py-3 lg:hidden"
+            >
+              <div className="mb-2 flex items-center justify-between">
+                <span className="text-xs font-medium tracking-wider text-[var(--color-tinta-suave)] uppercase">
+                  {panelMovilAbierto === 'texto'
+                    ? 'Añadir texto'
+                    : panelMovilAbierto === 'estilo'
+                      ? 'Estilo y plantilla'
+                      : panelMovilAbierto === 'proyecto'
+                        ? 'Copia y datos locales'
+                        : `Capas (${tablero.piezas.length})`}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setPanelMovilAbierto(null)}
+                  className="rounded px-2 py-0.5 text-xs text-[var(--color-tinta-suave)]"
+                >
+                  Cerrar ✕
+                </button>
+              </div>
+              {renderContenidoSeccion(panelMovilAbierto, true)}
+            </section>
+          )}
 
-          <div
-            role="group"
-            aria-label="Secciones del editor"
-            className="grid grid-cols-4 gap-1 rounded-lg bg-[var(--color-superficie-alt)] p-1"
+          {/* Dock inferior fijo solo en móvil */}
+          <nav
+            aria-label="Acciones rápidas"
+            className="grid shrink-0 grid-cols-4 gap-1 border-t border-[var(--color-borde)] bg-[var(--color-superficie)] px-2 py-2 lg:hidden"
           >
-            {(
-              [
-                ['texto', 'Texto'],
-                ['estilo', 'Estilo'],
-                ['capas', `Capas (${tablero.piezas.length})`],
-                ['proyecto', 'Datos'],
-              ] as const
-            ).map(([id, etiqueta]) => (
-              <button
-                key={id}
-                type="button"
-                aria-pressed={seccionEscritorio === id}
-                onClick={() => {
-                  setSeccionEscritorio(id);
-                  setConfirmandoBorrado(false);
-                }}
-                className={`min-h-[38px] rounded-md px-1.5 py-1.5 text-xs font-medium transition-colors ${
-                  seccionEscritorio === id
-                    ? 'bg-[var(--color-superficie)] text-[var(--color-tinta)] shadow-xs'
-                    : 'text-[var(--color-tinta-suave)]'
-                }`}
-              >
-                {etiqueta}
-              </button>
-            ))}
-          </div>
+            <button
+              type="button"
+              onClick={() => inputFotoRef.current?.click()}
+              className="min-h-[44px] rounded-lg bg-[var(--color-acento)] px-2 text-xs font-medium text-white"
+            >
+              + Foto
+            </button>
+            <button
+              type="button"
+              aria-pressed={panelMovilAbierto === 'texto'}
+              onClick={() => alternarPanelMovil('texto')}
+              className={`min-h-[44px] rounded-lg border px-2 text-xs font-medium ${
+                panelMovilAbierto === 'texto'
+                  ? 'border-[var(--color-acento)] bg-[var(--color-superficie-alt)] text-[var(--color-tinta)]'
+                  : 'border-[var(--color-borde)] bg-[var(--color-fondo)] text-[var(--color-tinta)]'
+              }`}
+            >
+              + Texto
+            </button>
+            <button
+              type="button"
+              aria-pressed={panelMovilAbierto === 'estilo'}
+              onClick={() => alternarPanelMovil('estilo')}
+              className={`min-h-[44px] rounded-lg border px-2 text-xs font-medium ${
+                panelMovilAbierto === 'estilo'
+                  ? 'border-[var(--color-acento)] bg-[var(--color-superficie-alt)] text-[var(--color-tinta)]'
+                  : 'border-[var(--color-borde)] bg-[var(--color-fondo)] text-[var(--color-tinta)]'
+              }`}
+            >
+              Estilo
+            </button>
+            <button
+              type="button"
+              aria-pressed={panelMovilAbierto === 'capas'}
+              onClick={() => alternarPanelMovil('capas')}
+              className={`min-h-[44px] rounded-lg border px-2 text-xs font-medium ${
+                panelMovilAbierto === 'capas'
+                  ? 'border-[var(--color-acento)] bg-[var(--color-superficie-alt)] text-[var(--color-tinta)]'
+                  : 'border-[var(--color-borde)] bg-[var(--color-fondo)] text-[var(--color-tinta)]'
+              }`}
+            >
+              Capas ({tablero.piezas.length})
+            </button>
+          </nav>
 
-          {renderContenidoSeccion(seccionEscritorio, false)}
-          {renderControlesPieza(false)}
-        </aside>
-      </div>
+          {/* Panel lateral completo solo en escritorio */}
+          <aside
+            aria-label="Herramientas del editor"
+            className="hidden flex-col gap-4 rounded-2xl border border-[var(--color-borde)] bg-[var(--color-superficie)] p-4 shadow-xs lg:flex"
+          >
+            <button
+              type="button"
+              onClick={() => inputFotoRef.current?.click()}
+              className="w-full rounded-lg bg-[var(--color-acento)] px-4 py-2.5 text-sm font-medium text-white hover:bg-[var(--color-acento-hover)]"
+            >
+              + Elegir fotos del dispositivo
+            </button>
+
+            <div
+              role="group"
+              aria-label="Secciones del editor"
+              className="grid grid-cols-4 gap-1 rounded-lg bg-[var(--color-superficie-alt)] p-1"
+            >
+              {(
+                [
+                  ['texto', 'Texto'],
+                  ['estilo', 'Estilo'],
+                  ['capas', `Capas (${tablero.piezas.length})`],
+                  ['proyecto', 'Datos'],
+                ] as const
+              ).map(([id, etiqueta]) => (
+                <button
+                  key={id}
+                  type="button"
+                  aria-pressed={seccionEscritorio === id}
+                  onClick={() => {
+                    setSeccionEscritorio(id);
+                    setConfirmandoBorrado(false);
+                  }}
+                  className={`min-h-[38px] rounded-md px-1.5 py-1.5 text-xs font-medium transition-colors ${
+                    seccionEscritorio === id
+                      ? 'bg-[var(--color-superficie)] text-[var(--color-tinta)] shadow-xs'
+                      : 'text-[var(--color-tinta-suave)]'
+                  }`}
+                >
+                  {etiqueta}
+                </button>
+              ))}
+            </div>
+
+            {renderContenidoSeccion(seccionEscritorio, false)}
+            {renderControlesPieza(false)}
+          </aside>
+        </div>
+      )}
 
       <ModalExportacion
         abierto={modalExportarAbierto}
