@@ -19,6 +19,11 @@ import type {
   Plantilla,
   Tablero,
 } from '../composicion/tipos';
+import {
+  DOMINIO_MARCA_AGUA,
+  RUTA_CORTA_MARCA_AGUA,
+  TAMANO_FUENTE_TEXTO,
+} from '../exportacion/constantes';
 import { calcularZonaSegura } from '../exportacion/zonaSegura';
 
 export interface CambioTransformacion {
@@ -462,8 +467,7 @@ export function LienzoKonva({
               }
 
               if (pieza.tipo === 'texto') {
-                const tamanoBase =
-                  pieza.variante === 'titulo' ? 68 : pieza.variante === 'cita' ? 52 : 34;
+                const tamanoBase = TAMANO_FUENTE_TEXTO[pieza.variante];
                 return (
                   <Group
                     key={pieza.id}
@@ -605,7 +609,7 @@ export function LienzoKonva({
 
             {/* Referencia discreta de banda inferior (la marca de agua real se aplica al exportar) */}
             <Text
-              text="visionboard.app/m"
+              text={`${DOMINIO_MARCA_AGUA}${RUTA_CORTA_MARCA_AGUA}`}
               x={0}
               y={zonaInferior.y + Math.round(zonaInferior.alto * 0.4)}
               width={formato.ancho}

@@ -19,6 +19,7 @@ import {
 } from './composicion/plantillas';
 import type { AreaVida, Pieza } from './composicion/tipos';
 import { obtenerFormatoPorId } from './exportacion/formatos';
+import { ModalExportacion } from './exportacion/ModalExportacion';
 import { calcularZonaSegura } from './exportacion/zonaSegura';
 import { crearEstadoInicial, reducerEditor } from './lienzo/estadoEditor';
 import { LienzoKonva } from './lienzo/LienzoKonva';
@@ -66,9 +67,11 @@ export function EditorApp() {
   const [arrastrandoArchivo, setArrastrandoArchivo] = useState(false);
   const [estadoGuardado, setEstadoGuardado] = useState<'listo' | 'guardado' | 'error'>('listo');
   const [confirmandoBorrado, setConfirmandoBorrado] = useState(false);
+  const [modalExportarAbierto, setModalExportarAbierto] = useState(false);
 
   const inputFotoRef = useRef<HTMLInputElement | null>(null);
   const inputProyectoRef = useRef<HTMLInputElement | null>(null);
+  const botonExportarRef = useRef<HTMLButtonElement | null>(null);
   const botonCancelarBorradoRef = useRef<HTMLButtonElement | null>(null);
   const lienzoRef = useRef<HTMLElement | null>(null);
   const estadoPrevioTextoRef = useRef<typeof tablero | null>(null);
@@ -234,6 +237,7 @@ export function EditorApp() {
 
   useEffect(() => {
     const manejarPaste = (e: ClipboardEvent) => {
+      if (modalExportarAbierto) return;
       const items = e.clipboardData?.files;
       if (items && items.length > 0) {
         void importarArchivos(items);
@@ -241,6 +245,7 @@ export function EditorApp() {
     };
 
     const manejarTecladoGlobal = (e: KeyboardEvent) => {
+      if (modalExportarAbierto) return;
       const objetivo = e.target as HTMLElement | null;
       const estaEnCampo =
         objetivo?.tagName === 'INPUT' ||
@@ -274,7 +279,7 @@ export function EditorApp() {
       window.removeEventListener('paste', manejarPaste);
       window.removeEventListener('keydown', manejarTecladoGlobal);
     };
-  }, [importarArchivos]);
+  }, [importarArchivos, modalExportarAbierto]);
 
   const anadirTexto = (contenido: string, variante: 'titulo' | 'cita' | 'etiqueta' = 'cita') => {
     const limpio = contenido.trim();
@@ -1075,9 +1080,17 @@ export function EditorApp() {
               dispatch({ tipo: 'RECOMPONER' });
               setAnuncio('Piezas reorganizadas con composición automática.');
             }}
-            className="min-h-[36px] rounded-md bg-[var(--color-acento)] px-3 text-xs font-medium text-white hover:bg-[var(--color-acento-hover)] disabled:opacity-40 lg:px-3.5 lg:text-sm"
+            className="min-h-[36px] rounded-md border border-[var(--color-borde)] bg-[var(--color-fondo)] px-2.5 text-xs font-medium disabled:opacity-40 lg:px-3 lg:text-sm"
           >
             Recomponer
+          </button>
+          <button
+            ref={botonExportarRef}
+            type="button"
+            onClick={() => setModalExportarAbierto(true)}
+            className="min-h-[36px] rounded-md bg-[var(--color-acento)] px-3 text-xs font-medium text-white hover:bg-[var(--color-acento-hover)] lg:px-3.5 lg:text-sm"
+          >
+            Exportar
           </button>
         </div>
       </header>
@@ -1270,6 +1283,20 @@ export function EditorApp() {
           {renderControlesPieza(false)}
         </aside>
       </div>
+
+      <ModalExportacion
+        abierto={modalExportarAbierto}
+        tablero={tablero}
+        formatoOrigen={formato}
+        plantilla={plantilla}
+        paleta={paleta}
+        urlsImagenes={urlsImagenes}
+        onCerrar={() => {
+          setModalExportarAbierto(false);
+          botonExportarRef.current?.focus();
+        }}
+        onAnunciar={setAnuncio}
+      />
     </div>
   );
 }

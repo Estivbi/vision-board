@@ -113,3 +113,17 @@ Este documento recoge las decisiones técnicas relevantes del proyecto: el conte
 - **Consecuencias:**
   - Cero datos personales en servidor y borrado total garantizado en un botón con confirmación (cancelando cualquier autoguardado pendiente).
   - Limitaciones conocidas: Safari puede desalojar almacenamiento local tras 7 días sin uso (por eso se ofrece "Guardar copia" visible); la sincronización entre múltiples pestañas abiertas a la vez y los iconos PNG `apple-touch-icon` se pulirán antes del lanzamiento (Hitos 5–6).
+
+---
+
+## ADR-009 · Motor de exportación offscreen Canvas 2D y Playwright E2E
+
+- **Estado:** Aceptada con OK de Carol (Hito 4)
+- **Contexto:** La exportación debe producir imágenes limpias (sin guías del editor ni reloj simulado), en cualquiera de los 5 formatos gratuitos aunque se haya editado en otro tamaño, con marca de agua obligatoria en zona inferior segura, sin metadatos EXIF y sin añadir dependencias de producción.
+- **Decisión:**
+  1. **Canvas 2D offscreen desacoplado de Konva (`renderExportacion.ts`, `0 KB` en deps):** reescala piezas proporcionalmente al `areaUtil` del formato destino (`adaptarPiezasAFormato`), aplica una guarda contra el límite de ~16,7 MP en Safari iOS (`calcularEscalaSeguraCanvas`), dibuja siempre la marca de agua vía `calcularMarcaAgua` y exporta a `Blob` PNG/JPEG sin EXIF. *Alternativa descartada:* `stage.toDataURL()` sobre el `Stage` visible (obligaría a ocultar guías/Transformer, mutar el tamaño del editor para cambiar de formato y acoplaría exportación a Konva).
+  2. **Compartir nativo en móvil (`Web Share API` con archivos):** usa `navigator.share({ files })` cuando `navigator.canShare` lo soporta para guardar directo en Fotos, con descarga directa `<a download>` como respaldo.
+  3. **`@playwright/test` en desarrollo (`0 KB` en producción):** añadido para verificar de extremo a extremo la persistencia tras recarga, las dimensiones exactas del archivo exportado y la ausencia de marcadores EXIF.
+- **Consecuencias:**
+  - Cero dependencias de producción añadidas en el Hito 4.
+  - La fidelidad visual entre lienzo Konva y exportación offscreen depende de mantener sincronizados los estilos de marco y tipografía (compartidos mediante los tokens de `DESIGN.md` y `plantillas.ts`).
