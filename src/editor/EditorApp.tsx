@@ -21,7 +21,12 @@ import type { AreaVida, Pieza } from './composicion/tipos';
 import { obtenerFormatoPorId } from './exportacion/formatos';
 import { ModalExportacion } from './exportacion/ModalExportacion';
 import { calcularZonaSegura } from './exportacion/zonaSegura';
-import { crearEstadoInicial, reducerEditor } from './lienzo/estadoEditor';
+import {
+  parsearParametrosUrlEditor,
+  reducerEditor,
+  resolverEstadoInicialConUrl,
+  type ParametrosUrlEditor,
+} from './lienzo/estadoEditor';
 import { LienzoKonva } from './lienzo/LienzoKonva';
 import { procesarArchivoImagenLocal } from './lienzo/procesarImagen';
 import {
@@ -61,26 +66,42 @@ function crearIdUnico(prefijo: string): string {
  * directamente la galería en un toque. En escritorio usa dos columnas.
  */
 export function EditorApp() {
+  const paramsInicialesRef = useRef<ParametrosUrlEditor | null>(null);
+  if (paramsInicialesRef.current === null) {
+    paramsInicialesRef.current =
+      typeof window === 'undefined'
+        ? { plantillaId: undefined, area: undefined }
+        : parsearParametrosUrlEditor(window.location.search);
+  }
+
   // Inicialización síncrona desde localStorage para evitar parpadeo vacío o pérdida
-  // de ediciones si IndexedDB tarda o falla al cargar.
-  const [estado, dispatch] = useReducer(reducerEditor, undefined, () => {
-    const guardado = leerTableroLocal();
-    if (guardado) {
-      return {
-        pasado: [],
-        presente: guardado,
-        futuro: [],
-        seleccionId: null,
-      };
-    }
-    return crearEstadoInicial();
-  });
+  // de ediciones si IndexedDB tarda o falla al cargar. Solo aplicamos `?plantilla=`
+  // cuando el tablero está vacío para no pisar nunca el trabajo guardado del usuario.
+  const resolucionInicialRef = useRef<ReturnType<typeof resolverEstadoInicialConUrl> | null>(null);
+  if (resolucionInicialRef.current === null) {
+    resolucionInicialRef.current = resolverEstadoInicialConUrl(
+      leerTableroLocal(),
+      paramsInicialesRef.current.plantillaId,
+    );
+  }
+
+  const [estado, dispatch] = useReducer(
+    reducerEditor,
+    undefined,
+    () => resolucionInicialRef.current!.estado,
+  );
   const [seccionEscritorio, setSeccionEscritorio] = useState<SeccionPanel>('texto');
   const [panelMovilAbierto, setPanelMovilAbierto] = useState<SeccionPanel | null>(null);
-  const [areaActiva, setAreaActiva] = useState<AreaVida>('viajes');
+  const [areaActiva, setAreaActiva] = useState<AreaVida>(
+    () => paramsInicialesRef.current?.area ?? 'viajes',
+  );
   const [textoNuevo, setTextoNuevo] = useState('');
   const [urlsImagenes, setUrlsImagenes] = useState<Record<string, string>>({});
-  const [anuncio, setAnuncio] = useState('');
+  const [anuncio, setAnuncio] = useState(() =>
+    resolucionInicialRef.current?.conservoGuardadoConPiezas
+      ? 'Has vuelto a tu tablero guardado. Puedes cambiar de plantilla desde Estilo cuando quieras.'
+      : '',
+  );
   const [mensajeError, setMensajeError] = useState<string | null>(null);
   const [arrastrandoArchivo, setArrastrandoArchivo] = useState(false);
   const [estadoGuardado, setEstadoGuardado] = useState<'listo' | 'guardado' | 'error'>('listo');

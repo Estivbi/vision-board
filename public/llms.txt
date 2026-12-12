@@ -1,0 +1,23 @@
+# Vision board (Stibios)
+
+Herramienta web gratuita en español para crear un vision board (tablero de visión) y un planificador visual de 12 meses directamente en el navegador, sin registro y con privacidad total.
+
+## Principios clave
+- **Privacidad local:** las fotos y textos del usuario nunca se suben a ningún servidor. Todo se procesa y guarda en el propio dispositivo (IndexedDB y localStorage) y al exportar se eliminan los metadatos EXIF.
+- **Sin cuentas ni cookies de seguimiento:** puedes crear, editar, guardar y descargar tu tablero al instante.
+- **Uso realista:** pensado para ordenar metas y hábitos visuales, sin promesas de resultados.
+- **Formatos reales:** pantalla de bloqueo de móvil respetando la zona del reloj (iPhone y Android), escritorio y redes, además de fondos mensuales y anuales del planificador de 12 meses.
+
+## Rutas principales
+- `/` — Portada y presentación de plantillas
+- `/crear` — Editor interactivo del vision board y planificador de 12 meses
+- `/vision-board/2027` — Vision board 2027
+- `/vision-board/viajes` — Vision board de viajes
+- `/vision-board/dinero` — Vision board de finanzas personales
+- `/vision-board/salud` — Vision board de salud y hábitos
+- `/vision-board/pareja` — Vision board de pareja y relaciones
+- `/vision-board/nuevo-hogar` — Vision board de nuevo hogar
+- `/vision-board/estudios` — Vision board de estudios y aprendizaje
+- `/vision-board/carrera` — Vision board de carrera y proyectos
+- `/privacidad` — Política de privacidad
+- `/terminos` — Términos de uso

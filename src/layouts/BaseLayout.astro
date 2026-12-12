@@ -1,12 +1,42 @@
 ---
 import '../styles/global.css';
+import { NOMBRE_SITIO, urlAbsoluta } from '../contenido/sitio';
 
+/**
+ * Layout base compartido por todas las páginas estáticas y el editor.
+ *
+ * Incluye metadatos SEO (canonical, Open Graph, Twitter Card y Schema.org JSON-LD)
+ * con 0 KB de JavaScript. En `/crear` se pasa `ocultarChrome` para no interferir
+ * con el lienzo móvil `100dvh` sin scroll.
+ */
 interface Props {
   title: string;
   description: string;
+  canonicalPath?: string;
+  ogImage?: string;
+  jsonLd?: Record<string, unknown> | readonly Record<string, unknown>[];
+  noindex?: boolean;
+  ocultarChrome?: boolean;
 }
 
-const { title, description } = Astro.props;
+const {
+  title,
+  description,
+  canonicalPath = Astro.url.pathname,
+  ogImage,
+  jsonLd,
+  noindex = false,
+  ocultarChrome = false,
+} = Astro.props;
+
+const urlCanonica = urlAbsoluta(canonicalPath);
+const urlOgImage = ogImage ? urlAbsoluta(ogImage) : undefined;
+
+function serializarJsonLd(
+  datos: Record<string, unknown> | readonly Record<string, unknown>[],
+): string {
+  return JSON.stringify(datos).replace(/</g, '\\u003c');
+}
 ---
 
 <!doctype html>
@@ -16,11 +46,121 @@ const { title, description } = Astro.props;
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="description" content={description} />
     <meta name="theme-color" content="#FAF8F5" />
+    {noindex && <meta name="robots" content="noindex, nofollow" />}
+    <link rel="canonical" href={urlCanonica} />
     <link rel="icon" type="image/svg+xml" href="/icons/favicon.svg" />
     <link rel="manifest" href="/manifest.webmanifest" />
+
+    <meta property="og:site_name" content={NOMBRE_SITIO} />
+    <meta property="og:locale" content="es_ES" />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <meta property="og:url" content={urlCanonica} />
+    {urlOgImage && <meta property="og:image" content={urlOgImage} />}
+
+    <meta name="twitter:card" content={urlOgImage ? 'summary_large_image' : 'summary'} />
+    <meta name="twitter:title" content={title} />
+    <meta name="twitter:description" content={description} />
+    {urlOgImage && <meta name="twitter:image" content={urlOgImage} />}
+
+    {jsonLd && <script type="application/ld+json" set:html={serializarJsonLd(jsonLd)} />}
+
     <title>{title}</title>
   </head>
-  <body>
+  <body
+    class={
+      ocultarChrome
+        ? 'bg-[var(--color-fondo)] text-[var(--color-tinta)]'
+        : 'min-h-dvh bg-[var(--color-fondo)] text-[var(--color-tinta)]'
+    }
+  >
+    {!ocultarChrome && (
+      <a
+        href="#contenido-principal"
+        class="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:rounded-md focus:bg-[var(--color-tinta)] focus:px-4 focus:py-2 focus:text-sm focus:text-[var(--color-fondo)]"
+      >
+        Saltar al contenido
+      </a>
+    )}
+    {!ocultarChrome && (
+      <header class="border-b border-[var(--color-borde)] bg-[var(--color-fondo)]/95">
+        <div class="mx-auto flex max-w-5xl items-center justify-between gap-4 px-5 py-4 sm:px-6">
+          <a
+            href="/"
+            class="font-[family-name:var(--font-serif-editorial)] text-xl tracking-tight text-[var(--color-tinta)] no-underline"
+          >
+            Vision board
+          </a>
+          <nav aria-label="Navegación principal" class="flex items-center gap-4 text-sm">
+            <a
+              href="/#tematicas"
+              class="hidden text-[var(--color-tinta-suave)] transition-colors hover:text-[var(--color-tinta)] sm:inline"
+            >
+              Ideas por tema
+            </a>
+            <a
+              href="/privacidad"
+              class="hidden text-[var(--color-tinta-suave)] transition-colors hover:text-[var(--color-tinta)] sm:inline"
+            >
+              Privacidad
+            </a>
+            <a
+              href="/crear"
+              class="rounded-md bg-[var(--color-acento)] px-3.5 py-2 text-sm font-medium text-white transition-colors hover:bg-[var(--color-acento-hover)]"
+            >
+              Crea tu tablero
+            </a>
+          </nav>
+        </div>
+      </header>
+    )}
+
     <slot />
+
+    {!ocultarChrome && (
+      <footer class="mt-20 border-t border-[var(--color-borde)] bg-[var(--color-superficie)]">
+        <div class="mx-auto flex max-w-5xl flex-col gap-6 px-5 py-10 text-sm text-[var(--color-tinta-suave)] sm:flex-row sm:items-center sm:justify-between sm:px-6">
+          <div>
+            <p class="font-[family-name:var(--font-serif-editorial)] text-base text-[var(--color-tinta)]">
+              Vision board · Stibios
+            </p>
+            <p class="mt-1 max-w-md text-xs leading-relaxed">
+              Herramienta gratuita de visualización y planificación personal. Sin registro, sin
+              cookies de seguimiento y con tus fotos siempre en tu dispositivo.
+            </p>
+          </div>
+          <nav
+            aria-label="Enlaces legales y principales"
+            class="flex flex-wrap gap-x-4 gap-y-1 text-xs"
+          >
+            <a
+              href="/crear"
+              class="inline-flex min-h-7 items-center py-1 hover:text-[var(--color-tinta)]"
+            >
+              Abrir editor
+            </a>
+            <a
+              href="/#tematicas"
+              class="inline-flex min-h-7 items-center py-1 hover:text-[var(--color-tinta)]"
+            >
+              Plantillas por tema
+            </a>
+            <a
+              href="/privacidad"
+              class="inline-flex min-h-7 items-center py-1 hover:text-[var(--color-tinta)]"
+            >
+              Privacidad
+            </a>
+            <a
+              href="/terminos"
+              class="inline-flex min-h-7 items-center py-1 hover:text-[var(--color-tinta)]"
+            >
+              Términos de uso
+            </a>
+          </nav>
+        </div>
+      </footer>
+    )}
   </body>
 </html>
