@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { PLANTILLAS_APROBADAS } from '../editor/composicion/plantillas';
 import { GUIAS, obtenerGuiaPorSlug } from './guias';
 import { TEMATICAS } from './tematicas';
 
@@ -27,11 +28,17 @@ describe('catálogo de guías de apoyo SEO', () => {
 
   it('enlaza únicamente a temáticas existentes y a rutas válidas del editor', () => {
     const slugsTematicas = new Set(TEMATICAS.map((t) => t.slug));
+    const idsPlantillasAprobadas = new Set(PLANTILLAS_APROBADAS.map((p) => p.id));
 
     for (const guia of GUIAS) {
       expect(guia.secciones.length).toBeGreaterThanOrEqual(3);
       expect(guia.tiempoLecturaMin).toBeGreaterThanOrEqual(2);
       expect(guia.ctaUrl.startsWith('/crear')).toBe(true);
+      const urlCta = new URL(guia.ctaUrl, 'https://ejemplo.local');
+      const plantillaParam = urlCta.searchParams.get('plantilla');
+      if (plantillaParam) {
+        expect(idsPlantillasAprobadas.has(plantillaParam)).toBe(true);
+      }
       expect(guia.tematicasRelacionadas.length).toBeGreaterThanOrEqual(2);
       for (const slugTematica of guia.tematicasRelacionadas) {
         expect(slugTematica).toBeTruthy();

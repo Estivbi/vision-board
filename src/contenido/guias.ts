@@ -52,7 +52,7 @@ export const GUIAS: readonly GuiaContenido[] = [
         ],
         lista: [
           'Combina planos abiertos (paisajes, espacios, luz) con algún detalle concreto (un cuaderno, una receta, una ruta).',
-          'Si mezclas fotos hechas con distintos móviles, activa la armonización de color de la plantilla para darles cohesión visual.',
+          'Si mezclas fotos hechas con distintos móviles, activa la opción «Armonizar color de fotos» dentro de Estilo para darles cohesión visual.',
           'Respeta la franja superior de la pantalla de bloqueo para que el reloj no tape tu foto favorita.',
         ],
       },
@@ -178,7 +178,7 @@ export const GUIAS: readonly GuiaContenido[] = [
       {
         titulo: '1. Elige el formato correcto al exportar',
         parrafos: [
-          'Dentro del modal Exportar encontrarás tres tamaños gratuitos específicos para móvil con la opción «Mantener zona del reloj despejada» activada por defecto:',
+          'Dentro del modal Exportar encontrarás tres tamaños gratuitos específicos para móvil; además, en Estilo la opción «Zona del reloj despejada» viene activada por defecto y en la vista previa puedes marcar «Simular reloj»:',
         ],
         lista: [
           'iPhone (1170 × 2532): proporción exacta de pantalla completa moderna.',
@@ -189,7 +189,7 @@ export const GUIAS: readonly GuiaContenido[] = [
       {
         titulo: '2. Colocarlo en iPhone (iOS)',
         parrafos: [
-          'Al pulsar «Compartir / Guardar en Fotos» en iPhone se abre la hoja nativa del sistema para guardarlo directamente en tu carrete.',
+          'Al pulsar «Guardar en Fotos / Compartir» en iPhone se abre la hoja nativa del sistema para guardarlo directamente en tu carrete (o puedes usar «Descargar archivo directamente»).',
         ],
         lista: [
           'Abre la imagen en Fotos y toca el botón Compartir → «Fondo de pantalla».',

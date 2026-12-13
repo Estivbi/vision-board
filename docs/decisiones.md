@@ -148,4 +148,16 @@ Este documento recoge las decisiones técnicas relevantes del proyecto: el conte
 - **Decisión:** Crear un contrato tipado (`src/editor/analitica/medicion.ts`) con tipos cerrados sin PII y un `ADAPTADOR_MEDICION_NULO` activo por defecto (`0 KB` de dependencias externas y `0` peticiones de red). *Alternativa descartada:* instalar `@vercel/analytics` o un script externo desde ahora, lo que introduciría tráfico de terceros antes de decidir proveedor y obligaría a abrir excepciones prematuras en `verificar-salida.mjs`.
 - **Consecuencias:**
   - Todos los puntos de instrumentación quedan probados y listos; enchufar Plausible, Umami o Vercel Web Analytics en el Hito 8 requiere únicamente implementar `AdaptadorMedicion` y actualizar `/privacidad`.
+  - Limitación conocida sin cookies: los parámetros UTM se leen en `/crear`; si una visita aterriza en `/` o en una guía y luego navega al editor, los UTM no se propagan entre páginas salvo en enlaces directos (como `/m` o los enlaces profundos de bio/Stories previstos en P1.7).
   - Cero impacto en privacidad, rendimiento y funcionamiento offline.
+
+---
+
+## ADR-012 · Marca de agua temporal con `@caroldev3` (sin dominios ajenos)
+
+- **Estado:** Aceptada por decisión explícita de Carol (plan de acción P0.1)
+- **Contexto:** `producto.md` preveía incluir `<dominio>/m` en la firma inferior de cada exportación, pero el dominio provisional `visionboard.app` no pertenece al proyecto (está en venta) y no debe aparecer en ninguna imagen compartida.
+- **Decisión:** Fijar `DOMINIO_MARCA_AGUA = HANDLE_INSTAGRAM` (`@caroldev3`) y `RUTA_CORTA_MARCA_AGUA = ''` en `src/editor/exportacion/constantes.ts` como desviación temporal documentada hasta registrar un dominio propio. Se mantiene la página `/m` lista (y con `noindex`) para activarla en cuanto exista dominio definitivo, momento en que bastará actualizar ambas constantes.
+- **Consecuencias:**
+  - Ninguna exportación ni página pública muestra dominios ajenos que no controlemos.
+  - Atribución directa al perfil `@caroldev3` en tráfico de Instagram/Stories mientras se elige dominio propio.

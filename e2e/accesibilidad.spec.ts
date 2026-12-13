@@ -67,9 +67,15 @@ test.describe('Accesibilidad, Open Graph y ausencia de desbordamiento móvil', (
       );
       await expect(page.locator('#contenido-principal')).toHaveCount(1);
 
-      // 4. Metadatos Open Graph con imagen local presente
+      // 4. Metadatos Open Graph con imagen local en URL absoluta y 0 <script> ejecutables
       const ogImage = await page.locator('meta[property="og:image"]').getAttribute('content');
-      expect(ogImage, `og:image en ${ruta}`).toContain('/og-visionboard.png');
+      expect(ogImage, `og:image absoluta en ${ruta}`).toMatch(
+        /^https:\/\/.+\/og-visionboard\.png$/,
+      );
+      const scriptsEjecutables = await page
+        .locator('script:not([type="application/ld+json"])')
+        .count();
+      expect(scriptsEjecutables, `0 scripts ejecutables en ${ruta}`).toBe(0);
 
       // 5. Sin desbordamiento horizontal en viewport móvil 360px
       const overflow = await page.evaluate(

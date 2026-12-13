@@ -5,7 +5,8 @@ Checklist operativo antes de publicar en producción (`main`) y llevar tráfico 
 ## 1. Dominio, marca de agua y variables de entorno
 - [ ] Fijar dominio definitivo y configurar `PUBLIC_SITE_URL` en Vercel (actualmente apunta al dominio propio de Vercel `https://vision-board-psi-nine.vercel.app`, nunca a dominios ajenos).
 - [ ] Verificar `DOMINIO_MARCA_AGUA` en [constantes.ts](../src/editor/exportacion/constantes.ts) (actualmente `@caroldev3`).
-- [ ] (Opcional) Configurar `PUBLIC_CONTACT_EMAIL` si quieres mostrar email además de `@caroldev3` en `/privacidad` y `/terminos`.
+- [ ] Configurar `PUBLIC_CONTACT_EMAIL` con un correo real antes del lanzamiento público (LSSI art. 10: medio de contacto directo y efectivo además de `@caroldev3`).
+- [ ] Al activar el enlace externo a formulario de lista de espera Pro (Tally / Notion / Google Forms), documentarlo previamente en `/privacidad`.
 - [ ] Confirmar que `sitemap.xml`, `robots.txt` y `og:image` resuelven con el dominio definitivo y sin barras finales sobrantes (`trailingSlash: 'never'`).
 
 ## 2. Bloque P0 + P1 antes de traer tráfico de Instagram
