@@ -13,6 +13,7 @@ import {
   type KeyboardCoordinateGetter,
 } from '@dnd-kit/core';
 import { useState } from 'react';
+import { registrarEvento } from '../analitica/medicion';
 import { AREAS_VIDA } from '../composicion/plantillas';
 import type { AreaVida, Paleta } from '../composicion/tipos';
 import {
@@ -351,6 +352,7 @@ export function PlanificadorAnual({
         idsImagenesActivasTablero,
       });
       if (estado !== 'cancelado') {
+        registrarEvento({ tipo: 'fondo_plan_exportado', alcance: 'mes' });
         onAnunciar(`Fondo de ${defMesActivo.nombre} generado en tu dispositivo.`);
       }
     } catch {
@@ -366,6 +368,7 @@ export function PlanificadorAnual({
     try {
       const estado = await exportarYCompartirFondoAno({ plan, paleta });
       if (estado !== 'cancelado') {
+        registrarEvento({ tipo: 'fondo_plan_exportado', alcance: 'anio' });
         onAnunciar(`Fondo anual ${plan.ano} generado en tu dispositivo.`);
       }
     } catch {

@@ -1,6 +1,11 @@
 ---
 import BaseLayout from '../layouts/BaseLayout.astro';
-import { EMAIL_CONTACTO, TITULAR_PROYECTO } from '../contenido/sitio';
+import {
+  EMAIL_CONTACTO,
+  HANDLE_INSTAGRAM,
+  TITULAR_PROYECTO,
+  URL_INSTAGRAM,
+} from '../contenido/sitio';
 ---
 
 <BaseLayout
@@ -66,10 +71,23 @@ import { EMAIL_CONTACTO, TITULAR_PROYECTO } from '../contenido/sitio';
         </h2>
         <p class="mt-2">
           Este proyecto personal se ofrece tal cual, cuidando su estabilidad y privacidad. Para
-          consultas, sugerencias o avisos sobre el servicio, puedes escribir a{' '}
-          <a href={`mailto:${EMAIL_CONTACTO}`} class="text-[var(--color-acento)] underline">
-            {EMAIL_CONTACTO}
+          consultas, sugerencias o avisos sobre el servicio, puedes escribirme en Instagram a{' '}
+          <a
+            href={URL_INSTAGRAM}
+            rel="noopener noreferrer"
+            class="text-[var(--color-acento)] underline"
+          >
+            {HANDLE_INSTAGRAM}
           </a>
+          {EMAIL_CONTACTO && (
+            <>
+              {' '}
+              o a{' '}
+              <a href={`mailto:${EMAIL_CONTACTO}`} class="text-[var(--color-acento)] underline">
+                {EMAIL_CONTACTO}
+              </a>
+            </>
+          )}
           .
         </p>
       </section>

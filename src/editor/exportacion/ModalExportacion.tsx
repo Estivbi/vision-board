@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { registrarEvento } from '../analitica/medicion';
 import type { FormatoExportacion, Paleta, Plantilla, Tablero } from '../composicion/tipos';
 import { FORMATOS_EXPORTACION, obtenerFormatoPorId } from './formatos';
 import {
@@ -162,10 +163,22 @@ export function ModalExportacion({
         preferirCompartir,
       );
       if (estado === 'compartido') {
+        registrarEvento({
+          tipo: 'tablero_exportado',
+          formatoId: formatoActivo.id,
+          tipoArchivo,
+          via: 'compartir',
+        });
         const msg = 'Tablero enviado a la hoja de compartir del dispositivo.';
         setAnuncioModal(msg);
         onAnunciar(msg);
       } else if (estado === 'descargado') {
+        registrarEvento({
+          tipo: 'tablero_exportado',
+          formatoId: formatoActivo.id,
+          tipoArchivo,
+          via: 'descarga',
+        });
         const msg = `Imagen descargada: ${resultado.nombreArchivo}`;
         setAnuncioModal(msg);
         onAnunciar(msg);
@@ -330,11 +343,16 @@ export function ModalExportacion({
                   <button
                     key={formato.id}
                     type="button"
-                    onClick={() =>
+                    onClick={() => {
+                      registrarEvento({
+                        tipo: 'clic_pro',
+                        origen: 'formato_pro',
+                        detalle: formato.id,
+                      });
                       setAvisoPro(
                         `${formato.nombre} (${formato.ancho}×${formato.alto}) formará parte de la futura versión Pro sin marca de agua.`,
-                      )
-                    }
+                      );
+                    }}
                     className="flex items-center justify-between rounded-md border border-dashed border-[var(--color-borde)] px-2.5 py-1.5 text-left text-xs text-[var(--color-tinta-suave)]"
                   >
                     <span>{formato.nombre}</span>

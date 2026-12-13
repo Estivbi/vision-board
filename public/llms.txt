@@ -1,4 +1,4 @@
-# Vision board (Stibios)
+# Vision board (Stibios · @caroldev3)
 
 Herramienta web gratuita en español para crear un vision board (tablero de visión) y un planificador visual de 12 meses directamente en el navegador, sin registro y con privacidad total.
 
@@ -11,6 +11,11 @@ Herramienta web gratuita en español para crear un vision board (tablero de visi
 ## Rutas principales
 - `/` — Portada y presentación de plantillas
 - `/crear` — Editor interactivo del vision board y planificador de 12 meses
+- `/guias` — Índice de guías prácticas
+- `/guias/como-hacer-un-vision-board` — Cómo hacer un vision board paso a paso
+- `/guias/ideas-por-areas` — Ideas por áreas de vida
+- `/guias/frases-para-tu-tablero` — Frases cortas y realistas
+- `/guias/como-ponerlo-de-fondo-en-el-movil` — Cómo ponerlo de fondo en iPhone y Android
 - `/vision-board/2027` — Vision board 2027
 - `/vision-board/viajes` — Vision board de viajes
 - `/vision-board/dinero` — Vision board de finanzas personales

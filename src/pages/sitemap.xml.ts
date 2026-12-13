@@ -1,15 +1,18 @@
 import type { APIRoute } from 'astro';
+import { GUIAS } from '../contenido/guias';
 import { urlAbsoluta } from '../contenido/sitio';
 import { TEMATICAS } from '../contenido/tematicas';
 
 /**
  * Sitemap XML estático generado en build sin dependencias externas.
- * Excluye explícitamente rutas internas de validación como `/preview-plantillas`.
+ * Excluye explícitamente rutas internas (`noindex`) como `/preview-plantillas` y `/m`.
  */
 export const GET: APIRoute = () => {
   const rutas = [
     '/',
     '/crear',
+    '/guias',
+    ...GUIAS.map((g) => `/guias/${g.slug}`),
     ...TEMATICAS.map((t) => `/vision-board/${t.slug}`),
     '/privacidad',
     '/terminos',
