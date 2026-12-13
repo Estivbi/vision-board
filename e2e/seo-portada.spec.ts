@@ -72,7 +72,10 @@ test.describe('Portada editorial, páginas temáticas y SEO técnico', () => {
       'true',
     );
     await expect(page.getByRole('status')).toContainText('Has vuelto a tu tablero guardado');
-    await page.getByRole('button', { name: /^Capas/i }).first().click();
+    await page
+      .getByRole('button', { name: /^Capas/i })
+      .first()
+      .click();
     await expect(page.getByText(/Conocer la costa/i)).toBeVisible();
   });
 

@@ -1,19 +1,23 @@
 /**
  * Configuración central del sitio para metadatos SEO, sitemap, Schema.org y legales.
  *
- * Centralizar dominio y contacto aquí evita repetir el placeholder en múltiples páginas
- * y permite cambiar el dominio definitivo vía `PUBLIC_SITE_URL` antes del lanzamiento.
+ * Usa el dominio real del proyecto en Vercel como valor por defecto (configurable vía
+ * `PUBLIC_SITE_URL` al conectar dominio propio) y el handle de Carol, nunca dominios ajenos.
  */
 
-const urlCruda = import.meta.env.PUBLIC_SITE_URL ?? 'https://visionboard.app';
+const urlCruda = import.meta.env.PUBLIC_SITE_URL ?? 'https://vision-board-psi-nine.vercel.app';
 
 export const SITE_URL = urlCruda.replace(/\/+$/, '');
 export const NOMBRE_SITIO = 'Vision board';
 export const TITULAR_PROYECTO = 'Stibios (proyecto personal de Carol)';
-export const EMAIL_CONTACTO = import.meta.env.PUBLIC_CONTACT_EMAIL ?? 'hola@visionboard.app';
+export const HANDLE_INSTAGRAM = '@caroldev3';
+export const URL_INSTAGRAM = 'https://instagram.com/caroldev3';
+export const EMAIL_CONTACTO = import.meta.env.PUBLIC_CONTACT_EMAIL ?? '';
 
-/** Construye una URL absoluta a partir de una ruta relativa del sitio. */
+/** Construye una URL absoluta normalizada sin barra final (salvo raíz `/`). */
 export function urlAbsoluta(ruta: string): string {
-  const normalizada = ruta.startsWith('/') ? ruta : `/${ruta}`;
+  const conBarraInicial = ruta.startsWith('/') ? ruta : `/${ruta}`;
+  const normalizada =
+    conBarraInicial.length > 1 ? conBarraInicial.replace(/\/+$/, '') : conBarraInicial;
   return `${SITE_URL}${normalizada}`;
 }

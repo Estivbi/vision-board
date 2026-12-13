@@ -1,6 +1,6 @@
 ---
 import '../styles/global.css';
-import { NOMBRE_SITIO, urlAbsoluta } from '../contenido/sitio';
+import { HANDLE_INSTAGRAM, NOMBRE_SITIO, URL_INSTAGRAM, urlAbsoluta } from '../contenido/sitio';
 
 /**
  * Layout base compartido por todas las páginas estáticas y el editor.
@@ -23,7 +23,7 @@ const {
   title,
   description,
   canonicalPath = Astro.url.pathname,
-  ogImage,
+  ogImage = '/og-visionboard.png',
   jsonLd,
   noindex = false,
   ocultarChrome = false,
@@ -100,6 +100,12 @@ function serializarJsonLd(
               Ideas por tema
             </a>
             <a
+              href="/guias"
+              class="hidden text-[var(--color-tinta-suave)] transition-colors hover:text-[var(--color-tinta)] sm:inline"
+            >
+              Guías
+            </a>
+            <a
               href="/privacidad"
               class="hidden text-[var(--color-tinta-suave)] transition-colors hover:text-[var(--color-tinta)] sm:inline"
             >
@@ -147,6 +153,12 @@ function serializarJsonLd(
               Plantillas por tema
             </a>
             <a
+              href="/guias"
+              class="inline-flex min-h-7 items-center py-1 hover:text-[var(--color-tinta)]"
+            >
+              Guías
+            </a>
+            <a
               href="/privacidad"
               class="inline-flex min-h-7 items-center py-1 hover:text-[var(--color-tinta)]"
             >
@@ -157,6 +169,13 @@ function serializarJsonLd(
               class="inline-flex min-h-7 items-center py-1 hover:text-[var(--color-tinta)]"
             >
               Términos de uso
+            </a>
+            <a
+              href={URL_INSTAGRAM}
+              rel="noopener noreferrer"
+              class="inline-flex min-h-7 items-center py-1 hover:text-[var(--color-tinta)]"
+            >
+              {HANDLE_INSTAGRAM}
             </a>
           </nav>
         </div>

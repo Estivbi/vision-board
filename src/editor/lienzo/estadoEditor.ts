@@ -14,6 +14,7 @@ import {
   type Tablero,
 } from '../composicion/tipos';
 import { obtenerFormatoPorId } from '../exportacion/formatos';
+import { obtenerAnioObjetivo } from '../exportacion/constantes';
 
 export const MAX_HISTORIAL = 50;
 export const PASO_TECLADO_NORMAL = 8;
@@ -101,7 +102,7 @@ export function crearEstadoInicial(opciones: OpcionesEstadoInicial = {}): Estado
   const presente: Tablero = {
     versionEsquema: VERSION_ESQUEMA_ACTUAL,
     id: 'tablero-local',
-    titulo: 'Mi vision board 2027',
+    titulo: `Mi vision board ${obtenerAnioObjetivo()}`,
     formatoId: formato.id,
     plantillaId: plantilla.id,
     paletaId: paleta.id,

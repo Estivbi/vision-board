@@ -138,3 +138,14 @@ Este documento recoge las decisiones técnicas relevantes del proyecto: el conte
 - **Consecuencias:**
   - Cero JS añadido fuera de `/crear`.
   - Borrar todos los datos locales limpia simultáneamente tablero, IndexedDB y planificador.
+
+---
+
+## ADR-011 · Interfaz de medición sin cookies desacoplada del proveedor
+
+- **Estado:** Aceptada con OK de Carol (Hito 6)
+- **Contexto:** `docs/spec.md` §11 define eventos clave de producto (tableros iniciados, exportados, clics en Pro, metas creadas y fondos mensuales descargados) que deben medirse sin cookies ni datos personales, pero la elección definitiva de proveedor de analítica se pospone hasta el lanzamiento (Hito 8).
+- **Decisión:** Crear un contrato tipado (`src/editor/analitica/medicion.ts`) con tipos cerrados sin PII y un `ADAPTADOR_MEDICION_NULO` activo por defecto (`0 KB` de dependencias externas y `0` peticiones de red). *Alternativa descartada:* instalar `@vercel/analytics` o un script externo desde ahora, lo que introduciría tráfico de terceros antes de decidir proveedor y obligaría a abrir excepciones prematuras en `verificar-salida.mjs`.
+- **Consecuencias:**
+  - Todos los puntos de instrumentación quedan probados y listos; enchufar Plausible, Umami o Vercel Web Analytics en el Hito 8 requiere únicamente implementar `AdaptadorMedicion` y actualizar `/privacidad`.
+  - Cero impacto en privacidad, rendimiento y funcionamiento offline.

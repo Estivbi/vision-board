@@ -9,6 +9,7 @@ import {
   leerTableroLocal,
   limpiarImagenesHuerfanasLocales,
 } from './almacen/almacenLocal';
+import { extraerUtmDeUrl, registrarEvento, type ContextoUtm } from './analitica/medicion';
 import { encontrarHuecoLibre } from './composicion/autoComposicion';
 import {
   AREAS_VIDA,
@@ -18,6 +19,7 @@ import {
   PLANTILLAS_APROBADAS,
 } from './composicion/plantillas';
 import type { AreaVida, Pieza } from './composicion/tipos';
+import { obtenerAnioObjetivo } from './exportacion/constantes';
 import { obtenerFormatoPorId } from './exportacion/formatos';
 import { ModalExportacion } from './exportacion/ModalExportacion';
 import { calcularZonaSegura } from './exportacion/zonaSegura';
@@ -110,9 +112,12 @@ export function EditorApp() {
   const [modoVista, setModoVista] = useState<ModoVistaEditor>('tablero');
   const [mesActivoPlan, setMesActivoPlan] = useState<NumeroMes>(1);
   const [planAnual, setPlanAnual] = useState<PlanAnual>(
-    () => leerPlanLocal() ?? crearPlanInicial(2027),
+    () => leerPlanLocal() ?? crearPlanInicial(obtenerAnioObjetivo()),
   );
   const omitirProximoGuardadoPlanRef = useRef(true);
+  const utmInicialRef = useRef<ContextoUtm | undefined>(
+    typeof window === 'undefined' ? undefined : extraerUtmDeUrl(window.location.search),
+  );
 
   const inputFotoRef = useRef<HTMLInputElement | null>(null);
   const inputProyectoRef = useRef<HTMLInputElement | null>(null);
@@ -172,6 +177,17 @@ export function EditorApp() {
         // En desarrollo sobre HTTP no-localhost el navegador bloquea SW; no afecta al editor.
       });
     }
+
+    const origenInicio = paramsInicialesRef.current?.area
+      ? 'tematica'
+      : paramsInicialesRef.current?.plantillaId
+        ? 'portada'
+        : 'directo';
+    registrarEvento({
+      tipo: 'tablero_iniciado',
+      origen: origenInicio,
+      ...(utmInicialRef.current ? { utm: utmInicialRef.current } : {}),
+    });
 
     return () => {
       cancelado = true;
@@ -483,7 +499,7 @@ export function EditorApp() {
       omitirProximoGuardadoPlanRef.current = true;
       setUrlsImagenes({});
       dispatch({ tipo: 'REINICIAR_TABLERO' });
-      setPlanAnual(crearPlanInicial(2027));
+      setPlanAnual(crearPlanInicial(obtenerAnioObjetivo()));
       setConfirmandoBorrado(false);
       setPanelMovilAbierto(null);
       setEstadoGuardado('listo');
@@ -497,6 +513,11 @@ export function EditorApp() {
   const convertirPiezaEnMeta = (pieza: Pieza) => {
     const nuevaMeta = crearMetaDesdePieza(pieza, mesActivoPlan, crearIdUnico('meta'));
     setPlanAnual((prev) => anadirMeta(prev, nuevaMeta));
+    registrarEvento({
+      tipo: 'meta_creada',
+      origen: 'tablero',
+      ...(utmInicialRef.current ? { utm: utmInicialRef.current } : {}),
+    });
     const nombreMes = MESES_ANO[mesActivoPlan - 1]?.nombre ?? 'Enero';
     setAnuncio(`Pieza añadida como meta en ${nombreMes}.`);
   };
@@ -1248,6 +1269,11 @@ export function EditorApp() {
             setPlanAnual((prev) =>
               anadirMeta(prev, { id: crearIdUnico('meta'), titulo, mes, area }),
             );
+            registrarEvento({
+              tipo: 'meta_creada',
+              origen: 'manual',
+              ...(utmInicialRef.current ? { utm: utmInicialRef.current } : {}),
+            });
             setAnuncio(`Meta añadida en ${MESES_ANO[mes - 1]?.nombre}.`);
           }}
           onMoverMeta={(metaId, mesDestino) =>

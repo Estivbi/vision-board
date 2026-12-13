@@ -1,11 +1,22 @@
 /**
  * Constantes compartidas entre la vista del editor y el motor de exportación.
- * Centralizar dominio, ruta corta y escala tipográfica aquí garantiza fidelidad
- * 1:1 entre lo que ve el usuario en el lienzo y el archivo exportado.
+ * Centralizar marca de agua, handle, año objetivo y escala tipográfica aquí garantiza
+ * fidelidad 1:1 entre el lienzo y el archivo exportado, sin dominios ajenos.
  */
 
-export const DOMINIO_MARCA_AGUA = 'visionboard.app';
-export const RUTA_CORTA_MARCA_AGUA = '/m';
+export const HANDLE_INSTAGRAM = '@caroldev3';
+export const DOMINIO_MARCA_AGUA = HANDLE_INSTAGRAM;
+export const RUTA_CORTA_MARCA_AGUA = '';
+
+/**
+ * Calcula el año objetivo del vision board según la fecha actual:
+ * entre octubre y diciembre apunta al año siguiente (temporada de año nuevo);
+ * entre enero y septiembre apunta al año en curso.
+ */
+export function obtenerAnioObjetivo(fecha: Date = new Date()): number {
+  const mes = fecha.getMonth(); // 0 = enero, 9 = octubre
+  return mes >= 9 ? fecha.getFullYear() + 1 : fecha.getFullYear();
+}
 
 /**
  * Límite conservador de píxeles totales para un `<canvas>` en Safari iOS (~16,7 MP).
