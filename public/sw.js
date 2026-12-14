@@ -6,8 +6,17 @@
  * - Assets con hash en `/_astro/` e iconos: cache-first con relleno en caché.
  * - Navegación HTML (`/crear`, `/`): network-first con respaldo en caché offline.
  */
-const CACHE_NAME = 'vision-board-v1';
-const PRECACHE_URLS = ['/crear', '/manifest.webmanifest', '/icons/favicon.svg'];
+const CACHE_NAME = 'vision-board-v2';
+const PRECACHE_URLS = [
+  '/crear',
+  '/manifest.webmanifest',
+  '/icons/favicon.svg',
+  '/muestra/viaje.jpg',
+  '/muestra/hogar.jpg',
+  '/muestra/salud.jpg',
+  '/muestra/lectura.jpg',
+  '/muestra/enfoque.jpg',
+];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.addAll(PRECACHE_URLS)));
@@ -34,8 +43,12 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
 
-  // Assets inmutables de Astro y recursos estáticos locales: cache-first.
-  if (url.pathname.startsWith('/_astro/') || url.pathname.startsWith('/icons/')) {
+  // Assets inmutables de Astro, iconos y pack local de muestras: cache-first.
+  if (
+    url.pathname.startsWith('/_astro/') ||
+    url.pathname.startsWith('/icons/') ||
+    url.pathname.startsWith('/muestra/')
+  ) {
     event.respondWith(
       caches.match(request).then(
         (enCache) =>

@@ -41,6 +41,11 @@ export type EventoMedicion =
       readonly tipo: 'fondo_plan_exportado';
       readonly alcance: 'mes' | 'anio';
       readonly utm?: ContextoUtm;
+    }
+  | {
+      readonly tipo: 'compartido_copiado';
+      readonly objetivo: 'enlace' | 'hashtags';
+      readonly utm?: ContextoUtm;
     };
 
 export interface AdaptadorMedicion {

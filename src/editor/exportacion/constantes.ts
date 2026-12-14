@@ -5,8 +5,10 @@
  */
 
 export const HANDLE_INSTAGRAM = '@caroldev3';
-export const DOMINIO_MARCA_AGUA = HANDLE_INSTAGRAM;
+export const URL_INSTAGRAM = 'https://instagram.com/caroldev3';
+export const DOMINIO_MARCA_AGUA = `stibios · ${HANDLE_INSTAGRAM}`;
 export const RUTA_CORTA_MARCA_AGUA = '';
+export const URL_LISTA_ESPERA_PRO = import.meta.env.PUBLIC_PRO_WAITLIST_URL ?? '';
 
 /**
  * Calcula el año objetivo del vision board según la fecha actual:

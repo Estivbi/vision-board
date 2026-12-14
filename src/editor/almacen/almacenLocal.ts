@@ -1,4 +1,5 @@
 import { openDB, type DBSchema, type IDBPDatabase } from 'idb';
+import { esImagenMuestra, URLS_IMAGENES_MUESTRA } from '../composicion/tablerosEjemplo';
 import type { Tablero } from '../composicion/tipos';
 import { guardarPlanLocal } from '../planificador/almacenPlanificador';
 import type { PlanAnual } from '../planificador/estadoPlanificador';
@@ -177,6 +178,14 @@ export async function exportarProyectoComoArchivo(
     const registro = await db.get(STORE_IMAGENES, id);
     if (registro) {
       imagenesBase64[id] = await blobADataUrl(registro.blob);
+    } else if (esImagenMuestra(id)) {
+      const urlMuestra = URLS_IMAGENES_MUESTRA[id];
+      if (urlMuestra) {
+        const respuesta = await fetch(urlMuestra);
+        if (respuesta.ok) {
+          imagenesBase64[id] = await blobADataUrl(await respuesta.blob());
+        }
+      }
     }
   }
 

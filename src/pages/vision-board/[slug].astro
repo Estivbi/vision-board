@@ -1,12 +1,10 @@
 ---
 import type { GetStaticPaths } from 'astro';
+import MockupTablero from '../../componentes/MockupTablero.astro';
 import BaseLayout from '../../layouts/BaseLayout.astro';
-import {
-  TEMATICAS,
-  construirUrlEditorTematica,
-  type PaginaTematica,
-} from '../../contenido/tematicas';
+import { TEMATICAS, type PaginaTematica } from '../../contenido/tematicas';
 import { AREAS_VIDA, obtenerPlantillaPorId } from '../../editor/composicion/plantillas';
+import { obtenerAnioObjetivo } from '../../editor/exportacion/constantes';
 
 export const getStaticPaths = (() => {
   return TEMATICAS.map((tematica) => ({
@@ -22,7 +20,8 @@ interface Props {
 const { tematica } = Astro.props;
 const plantilla = obtenerPlantillaPorId(tematica.plantillaId);
 const nombreArea = AREAS_VIDA.find((a) => a.id === tematica.area)?.nombre ?? tematica.area;
-const urlEditor = construirUrlEditorTematica(tematica);
+const urlEditor = `/crear?tema=${tematica.slug}`;
+const anio = obtenerAnioObjetivo();
 const otrasTematicas = TEMATICAS.filter((t) => t.slug !== tematica.slug).slice(0, 4);
 
 const jsonLdFaq = {
@@ -60,26 +59,39 @@ const jsonLdFaq = {
       </ol>
     </nav>
 
-    <header class="mt-6">
-      <p class="font-[family-name:var(--font-mono-editorial)] text-xs tracking-[0.14em] text-[var(--color-acento)] uppercase">
-        Plantilla sugerida: {plantilla?.nombre ?? tematica.plantillaId} · Área {nombreArea}
-      </p>
-      <h1 class="mt-3 font-[family-name:var(--font-serif-editorial)] text-3xl leading-[1.15] font-normal sm:text-4xl">
-        {tematica.h1}
-      </h1>
-      <p class="mt-4 max-w-2xl text-base leading-relaxed text-[var(--color-tinta-suave)]">
-        {tematica.intro}
-      </p>
-      <div class="mt-7 flex flex-wrap items-center gap-4">
-        <a
-          href={urlEditor}
-          class="inline-flex items-center justify-center rounded-md bg-[var(--color-acento)] px-6 py-3 text-sm font-medium text-white transition-colors hover:bg-[var(--color-acento-hover)]"
-        >
-          Abrir editor con esta plantilla
-        </a>
-        <span class="text-xs text-[var(--color-tinta-suave)]">
-          Gratis · Sin registro · Fotos 100 % en tu dispositivo
-        </span>
+    <header class="mt-6 grid grid-cols-1 items-center gap-8 md:grid-cols-[1.2fr_0.8fr]">
+      <div>
+        <p class="font-[family-name:var(--font-mono-editorial)] text-xs tracking-[0.14em] text-[var(--color-acento)] uppercase">
+          Vision board {anio} fondo de pantalla · {plantilla?.nombre ?? tematica.plantillaId} · Área{' '}
+          {nombreArea}
+        </p>
+        <h1 class="mt-3 font-[family-name:var(--font-serif-editorial)] text-3xl leading-[1.15] font-normal sm:text-4xl">
+          {tematica.h1}
+        </h1>
+        <p class="mt-4 max-w-2xl text-base leading-relaxed text-[var(--color-tinta-suave)]">
+          {tematica.intro}
+        </p>
+        <div class="mt-7 flex flex-wrap items-center gap-4">
+          <a
+            href={urlEditor}
+            class="inline-flex items-center justify-center rounded-md bg-[var(--color-acento)] px-6 py-3 text-sm font-medium text-white transition-colors hover:bg-[var(--color-acento-hover)]"
+          >
+            Abrir editor con esta plantilla
+          </a>
+          <span class="text-xs text-[var(--color-tinta-suave)]">
+            Gratis · Sin registro · Fotos 100 % en tu dispositivo
+          </span>
+        </div>
+      </div>
+
+      <div class="mx-auto w-[220px] sm:w-[250px]">
+        <MockupTablero
+          plantillaId={tematica.plantillaId}
+          tema={tematica.slug}
+          etiqueta={tematica.etiquetaCorta}
+          cita={tematica.frasesSugeridas[0] ?? tematica.resumen}
+          variante="plantilla"
+        />
       </div>
     </header>
 

@@ -28,12 +28,12 @@ export const FORMATOS_EXPORTACION: readonly FormatoExportacion[] = [
   },
   {
     id: 'movil-generico',
-    nombre: 'Móvil genérico',
+    nombre: 'Stories / Reel 9:16',
     ancho: 1080,
     alto: 1920,
     orientacion: 'vertical',
     plan: 'gratis',
-    esPantallaBloqueo: true,
+    esPantallaBloqueo: false,
     salida: 'imagen',
   },
   {

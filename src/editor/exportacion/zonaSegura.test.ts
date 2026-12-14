@@ -81,6 +81,18 @@ describe('marca de agua discreta', () => {
     expect(marca.tono).toBe('claro');
   });
 
+  it('coloca la firma de Stories 9:16 por encima de la barra inferior de Instagram (~300 px)', () => {
+    const stories = obtenerFormatoPorId('movil-generico')!;
+    const { areaUtil, zonaInferior } = calcularZonaSegura(stories);
+    const marca = calcularMarcaAgua(stories, { dominio: 'stibios · @caroldev3', rutaCorta: '' });
+
+    expect(marca.texto).toBe('stibios · @caroldev3');
+    expect(marca.y).toBeGreaterThanOrEqual(areaUtil.y + areaUtil.alto);
+    expect(marca.y).toBeGreaterThanOrEqual(zonaInferior.y);
+    // Queda por encima de los ~300 px inferiores donde va la caja "Enviar mensaje" de Instagram
+    expect(stories.alto - marca.y).toBeGreaterThanOrEqual(300);
+  });
+
   it('rechaza un dominio vacío para no emitir una ruta huérfana', () => {
     const android = obtenerFormatoPorId('movil-android')!;
     expect(() => calcularMarcaAgua(android, { dominio: '   ' })).toThrow();

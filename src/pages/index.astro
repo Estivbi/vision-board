@@ -1,17 +1,15 @@
 ---
 // Portada editorial del producto: 0 KB de JavaScript ejecutable.
-// Usa los tokens de DESIGN.md y las fotos sintéticas locales optimizadas por Astro
-// para mantener un LCP rápido en móvil sin depender de recursos externos.
-import { Image } from 'astro:assets';
+// Hero visual sin scroll en móvil, 3 previews completas en carrusel horizontal,
+// 8 temáticas con miniatura y bloque de prueba social (@caroldev3).
 import BaseLayout from '../layouts/BaseLayout.astro';
-import { SITE_URL, urlAbsoluta } from '../contenido/sitio';
+import MockupTablero from '../componentes/MockupTablero.astro';
+import { HANDLE_INSTAGRAM, SITE_URL, URL_INSTAGRAM, urlAbsoluta } from '../contenido/sitio';
 import { TEMATICAS } from '../contenido/tematicas';
 import { PLANTILLAS_APROBADAS } from '../editor/composicion/plantillas';
-import viajeImg from '../../fixtures/muestra/viaje.jpg';
-import enfoqueImg from '../../fixtures/muestra/enfoque.jpg';
-import saludImg from '../../fixtures/muestra/salud.jpg';
-import hogarImg from '../../fixtures/muestra/hogar.jpg';
-import lecturaImg from '../../fixtures/muestra/lectura.jpg';
+import { obtenerAnioObjetivo } from '../editor/exportacion/constantes';
+
+const anio = obtenerAnioObjetivo();
 
 const jsonLdPortada = {
   '@context': 'https://schema.org',
@@ -40,108 +38,91 @@ const plantillasPorId = new Map(PLANTILLAS_APROBADAS.map((p) => [p.id, p]));
 ---
 
 <BaseLayout
-  title="Vision board gratis · Crea tu tablero de metas para el móvil"
-  description="Crea tu vision board en minutos y descárgalo como fondo de pantalla para tu móvil. Gratis, sin registro y con tus fotos siempre en tu dispositivo."
+  title={`Vision board ${anio} gratis · Crea tu fondo de pantalla para el móvil`}
+  description={`Crea tu vision board ${anio} en minutos y descárgalo como fondo de pantalla para tu móvil o Stories 9:16. Gratis, sin registro y con tus fotos siempre en tu dispositivo.`}
   canonicalPath="/"
   jsonLd={jsonLdPortada}
 >
   <main id="contenido-principal">
-    <!-- Hero editorial -->
-    <section class="mx-auto max-w-5xl px-5 pt-12 pb-14 sm:px-6 sm:pt-18 sm:pb-20">
-      <div class="max-w-2xl">
-        <p class="font-[family-name:var(--font-mono-editorial)] text-xs tracking-[0.14em] text-[var(--color-acento)] uppercase">
-          Gratis · Sin registro · 100 % en tu dispositivo
-        </p>
-        <h1 class="mt-4 font-[family-name:var(--font-serif-editorial)] text-4xl leading-[1.12] font-normal tracking-tight text-[var(--color-tinta)] sm:text-5xl">
-          Ordena tus metas en un vision board hecho para tu móvil
-        </h1>
-        <p class="mt-5 text-base leading-relaxed text-[var(--color-tinta-suave)] sm:text-lg">
-          Reúne tus fotos y frases, elige una plantilla editorial y descárgalo como fondo de
-          pantalla respetando la zona del reloj. Tus imágenes nunca salen de tu navegador.
-        </p>
-        <div class="mt-8 flex flex-wrap items-center gap-4">
-          <a
-            href="/crear"
-            class="inline-flex items-center justify-center rounded-md bg-[var(--color-acento)] px-6 py-3.5 text-base font-medium text-white shadow-xs transition-colors hover:bg-[var(--color-acento-hover)]"
-          >
-            Crea tu tablero
-          </a>
-          <a
-            href="#plantillas"
-            class="text-sm font-medium text-[var(--color-tinta)] underline decoration-[var(--color-borde)] underline-offset-4 transition-colors hover:decoration-[var(--color-tinta)]"
-          >
-            Ver las 3 plantillas
-          </a>
+    <!-- Hero visual: en móvil el tablero terminado se ve en el primer pantallazo -->
+    <section class="mx-auto max-w-5xl px-5 pt-6 pb-10 sm:px-6 sm:pt-14 sm:pb-16">
+      <div class="grid grid-cols-1 items-center gap-7 md:grid-cols-[1.15fr_0.85fr] md:gap-10">
+        <div>
+          <p class="font-[family-name:var(--font-mono-editorial)] text-[11px] tracking-[0.14em] text-[var(--color-acento)] uppercase">
+            Gratis · Sin registro · 100 % en tu dispositivo
+          </p>
+          <h1 class="mt-2.5 font-[family-name:var(--font-serif-editorial)] text-3xl leading-[1.12] font-normal tracking-tight text-[var(--color-tinta)] sm:text-5xl">
+            Tu vision board {anio}, listo para tu móvil en 2 minutos
+          </h1>
+          <p class="mt-3 text-sm leading-relaxed text-[var(--color-tinta-suave)] sm:mt-4 sm:text-lg">
+            Elige una plantilla ya montada, cambia las fotos por las tuyas y descárgalo como fondo
+            de pantalla respetando el reloj o en formato Stories 9:16.
+          </p>
+          <div class="mt-5 flex flex-wrap items-center gap-3 sm:mt-7 sm:gap-4">
+            <a
+              href="/crear"
+              class="inline-flex items-center justify-center rounded-md bg-[var(--color-acento)] px-5 py-3 text-sm font-medium text-white shadow-xs transition-colors hover:bg-[var(--color-acento-hover)] sm:px-6 sm:py-3.5 sm:text-base"
+            >
+              Crea tu tablero
+            </a>
+            <a
+              href="#plantillas"
+              class="text-sm font-medium text-[var(--color-tinta)] underline decoration-[var(--color-borde)] underline-offset-4 transition-colors hover:decoration-[var(--color-tinta)]"
+            >
+              Ver las 3 plantillas
+            </a>
+          </div>
+          <p class="mt-3 text-xs text-[var(--color-tinta-suave)]">
+            Tus fotos nunca salen del navegador · Incluye plan de 12 meses y PWA sin conexión
+          </p>
         </div>
-        <p class="mt-4 text-xs text-[var(--color-tinta-suave)]">
-          Incluye planificador interactivo de 12 meses · Funciona sin conexión tras abrir el editor
-          una vez (PWA)
-        </p>
+
+        <!-- Móvil con tablero terminado visible sin scroll en móvil -->
+        <div class="mx-auto w-[210px] sm:w-[250px] md:w-[270px]" data-testid="hero-mockup">
+          <MockupTablero
+            plantillaId="editorial-papel"
+            tema="2027"
+            etiqueta={`${anio} · A MI RITMO`}
+            cita="Menos prisa, más foco en lo que suma."
+            variante="hero"
+          />
+        </div>
       </div>
     </section>
 
-    <!-- Bloque visual de las 3 plantillas aprobadas -->
+    <!-- Bloque visual de las 3 plantillas completas (carrusel snap-x en móvil, 3 cols en escritorio) -->
     <section
       id="plantillas"
       aria-labelledby="titulo-plantillas"
-      class="border-y border-[var(--color-borde)] bg-[var(--color-superficie)] py-14 sm:py-20"
+      class="border-y border-[var(--color-borde)] bg-[var(--color-superficie)] py-12 sm:py-18"
     >
       <div class="mx-auto max-w-5xl px-5 sm:px-6">
         <div class="max-w-2xl">
           <p class="font-[family-name:var(--font-mono-editorial)] text-xs tracking-[0.14em] text-[var(--color-tinta-suave)] uppercase">
-            Tres estilos cuidados
+            Tres estilos listos para editar
           </p>
           <h2
             id="titulo-plantillas"
             class="mt-2 font-[family-name:var(--font-serif-editorial)] text-2xl font-normal sm:text-3xl"
           >
-            Plantillas pensadas para convivir con el reloj de tu pantalla
+            Plantillas completas pensadas para la pantalla de bloqueo
           </h2>
           <p class="mt-2 text-sm leading-relaxed text-[var(--color-tinta-suave)] sm:text-base">
-            Cada diseño reserva la franja superior para la hora, armoniza fotos con distinta luz y
-            se adapta también a escritorio o formato para compartir.
+            Cada una abre el editor ya montado para que solo tengas que cambiar fotos y frases. En
+            móvil, desliza para compararlas.
           </p>
         </div>
 
-        <div class="mt-10 grid grid-cols-1 gap-8 md:grid-cols-3">
+        <div class="mt-8 flex snap-x snap-mandatory gap-4 overflow-x-auto pb-2 md:grid md:grid-cols-3 md:gap-7 md:overflow-visible md:pb-0">
           <!-- Plantilla 1: Editorial Papel -->
-          <article class="flex flex-col rounded-xl border border-[var(--color-borde)] bg-[var(--color-fondo)] p-4">
-            <div class="relative aspect-[9/14] overflow-hidden rounded-lg border border-[#DDD4C6] bg-[#F5F0E8] p-3 text-[#1F1C18]">
-              <div class="pt-1 pb-3 text-center" aria-hidden="true">
-                <p class="text-[9px] text-[#6B6258]">Martes, 12 de enero</p>
-                <p class="font-[family-name:var(--font-serif-editorial)] text-2xl leading-none">
-                  09:41
-                </p>
-              </div>
-              <div class="grid grid-cols-2 gap-2">
-                <Image
-                  src={viajeImg}
-                  alt="Ejemplo de fotografía de costa para plantilla Editorial Papel"
-                  widths={[240, 420]}
-                  sizes="(max-width: 768px) 42vw, 150px"
-                  loading="lazy"
-                  class="aspect-[4/5] w-full rounded-[2px] object-cover"
-                />
-                <div class="flex flex-col gap-2">
-                  <Image
-                    src={hogarImg}
-                    alt="Ejemplo de interior luminoso para plantilla Editorial Papel"
-                    widths={[240, 420]}
-                    sizes="(max-width: 768px) 42vw, 150px"
-                    loading="lazy"
-                    class="aspect-square w-full rounded-[2px] object-cover"
-                  />
-                  <div
-                    class="rounded-[2px] border-t border-[#B85D3B] bg-[#FFFDF9] p-2"
-                    aria-hidden="true"
-                  >
-                    <p class="font-[family-name:var(--font-serif-editorial)] text-[10px] leading-snug text-[#1F1C18]">
-                      Menos prisa, más foco en lo que suma.
-                    </p>
-                  </div>
-                </div>
-              </div>
-            </div>
+          <article class="flex w-[78vw] max-w-[300px] shrink-0 snap-center flex-col rounded-xl border border-[var(--color-borde)] bg-[var(--color-fondo)] p-4 md:w-auto md:max-w-none">
+            <MockupTablero
+              plantillaId="editorial-papel"
+              tema="2027"
+              etiqueta={`01 · ${anio}`}
+              cita="Menos prisa, más foco en lo que suma."
+              variante="plantilla"
+            />
             <h3 class="mt-4 font-[family-name:var(--font-serif-editorial)] text-xl font-normal">
               {plantillasPorId.get('editorial-papel')?.nombre ?? 'Editorial Papel'}
             </h3>
@@ -152,42 +133,19 @@ const plantillasPorId = new Map(PLANTILLAS_APROBADAS.map((p) => [p.id, p]));
               href="/crear?plantilla=editorial-papel"
               class="mt-4 inline-flex items-center text-sm font-medium text-[var(--color-acento)] hover:text-[var(--color-acento-hover)]"
             >
-              Empezar con Editorial Papel →
+              Usar Editorial Papel →
             </a>
           </article>
 
           <!-- Plantilla 2: Polaroid & Diario -->
-          <article class="flex flex-col rounded-xl border border-[var(--color-borde)] bg-[var(--color-fondo)] p-4">
-            <div class="relative aspect-[9/14] overflow-hidden rounded-lg border border-[#D8CFC0] bg-[#EAE3D7] p-3 text-[#26211C]">
-              <div class="pt-1 pb-3 text-center" aria-hidden="true">
-                <p class="text-[9px] text-[#635A50]">Martes, 12 de enero</p>
-                <p class="font-[family-name:var(--font-serif-editorial)] text-2xl leading-none">
-                  09:41
-                </p>
-              </div>
-              <div class="grid grid-cols-2 gap-2.5 pt-1">
-                <div class="-rotate-2 bg-[#FFFDF9] p-1.5 pb-4 shadow-sm">
-                  <Image
-                    src={saludImg}
-                    alt="Ejemplo de hábito saludable en marco Polaroid"
-                    widths={[240, 420]}
-                    sizes="(max-width: 768px) 42vw, 150px"
-                    loading="lazy"
-                    class="aspect-square w-full object-cover"
-                  />
-                </div>
-                <div class="mt-3 rotate-2 bg-[#FFFDF9] p-1.5 pb-4 shadow-sm">
-                  <Image
-                    src={lecturaImg}
-                    alt="Ejemplo de lectura en marco Polaroid"
-                    widths={[240, 420]}
-                    sizes="(max-width: 768px) 42vw, 150px"
-                    loading="lazy"
-                    class="aspect-square w-full object-cover"
-                  />
-                </div>
-              </div>
-            </div>
+          <article class="flex w-[78vw] max-w-[300px] shrink-0 snap-center flex-col rounded-xl border border-[var(--color-borde)] bg-[var(--color-fondo)] p-4 md:w-auto md:max-w-none">
+            <MockupTablero
+              plantillaId="polaroid-diario"
+              tema="viajes"
+              etiqueta="VIAJES"
+              cita="Conocer la costa en otoño sin prisas."
+              variante="plantilla"
+            />
             <h3 class="mt-4 font-[family-name:var(--font-serif-editorial)] text-xl font-normal">
               {plantillasPorId.get('polaroid-diario')?.nombre ?? 'Polaroid & Diario'}
             </h3>
@@ -198,51 +156,19 @@ const plantillasPorId = new Map(PLANTILLAS_APROBADAS.map((p) => [p.id, p]));
               href="/crear?plantilla=polaroid-diario"
               class="mt-4 inline-flex items-center text-sm font-medium text-[var(--color-acento)] hover:text-[var(--color-acento-hover)]"
             >
-              Empezar con Polaroid & Diario →
+              Usar Polaroid & Diario →
             </a>
           </article>
 
           <!-- Plantilla 3: Nocturno OLED -->
-          <article class="flex flex-col rounded-xl border border-[var(--color-borde)] bg-[var(--color-fondo)] p-4">
-            <div class="relative aspect-[9/14] overflow-hidden rounded-lg border border-[#2F2B27] bg-[#131211] p-3 text-[#F4EFE6]">
-              <div class="pt-1 pb-3 text-center" aria-hidden="true">
-                <p class="text-[9px] text-[#A89F92]">Martes, 12 de enero</p>
-                <p class="font-[family-name:var(--font-serif-editorial)] text-2xl leading-none">
-                  09:41
-                </p>
-              </div>
-              <div class="grid grid-cols-2 gap-2">
-                <Image
-                  src={enfoqueImg}
-                  alt="Ejemplo de espacio de trabajo para plantilla Nocturno OLED"
-                  widths={[240, 420]}
-                  sizes="(max-width: 768px) 42vw, 150px"
-                  loading="lazy"
-                  class="aspect-[4/5] w-full rounded-md object-cover brightness-90"
-                />
-                <div class="flex flex-col gap-2">
-                  <div
-                    class="rounded-md border border-[#2F2B27] bg-[#1E1C1A] p-2"
-                    aria-hidden="true"
-                  >
-                    <p class="font-[family-name:var(--font-mono-editorial)] text-[8px] tracking-wider text-[#C8A96A] uppercase">
-                      Enfoque
-                    </p>
-                    <p class="mt-1 font-[family-name:var(--font-serif-editorial)] text-[10px] leading-snug">
-                      Elegir menos tareas y acabarlas bien.
-                    </p>
-                  </div>
-                  <Image
-                    src={viajeImg}
-                    alt="Ejemplo de escapada en plantilla Nocturno OLED"
-                    widths={[240, 420]}
-                    sizes="(max-width: 768px) 42vw, 150px"
-                    loading="lazy"
-                    class="aspect-square w-full rounded-md object-cover brightness-90"
-                  />
-                </div>
-              </div>
-            </div>
+          <article class="flex w-[78vw] max-w-[300px] shrink-0 snap-center flex-col rounded-xl border border-[var(--color-borde)] bg-[var(--color-fondo)] p-4 md:w-auto md:max-w-none">
+            <MockupTablero
+              plantillaId="nocturno-oled"
+              tema="carrera"
+              etiqueta="ENFOQUE"
+              cita="Elegir menos tareas y acabarlas bien."
+              variante="plantilla"
+            />
             <h3 class="mt-4 font-[family-name:var(--font-serif-editorial)] text-xl font-normal">
               {plantillasPorId.get('nocturno-oled')?.nombre ?? 'Nocturno OLED'}
             </h3>
@@ -253,15 +179,78 @@ const plantillasPorId = new Map(PLANTILLAS_APROBADAS.map((p) => [p.id, p]));
               href="/crear?plantilla=nocturno-oled"
               class="mt-4 inline-flex items-center text-sm font-medium text-[var(--color-acento)] hover:text-[var(--color-acento-hover)]"
             >
-              Empezar con Nocturno OLED →
+              Usar Nocturno OLED →
             </a>
           </article>
         </div>
       </div>
     </section>
 
+    <!-- 8 Páginas temáticas con miniatura visual + acceso directo al editor -->
+    <section
+      id="tematicas"
+      aria-labelledby="titulo-tematicas"
+      class="bg-[var(--color-superficie-alt)]/55 py-12 sm:py-18"
+    >
+      <div class="mx-auto max-w-5xl px-5 sm:px-6">
+        <div class="max-w-2xl">
+          <p class="font-[family-name:var(--font-mono-editorial)] text-xs tracking-[0.14em] text-[var(--color-tinta-suave)] uppercase">
+            Empieza con un ejemplo ya montado
+          </p>
+          <h2
+            id="titulo-tematicas"
+            class="mt-2 font-[family-name:var(--font-serif-editorial)] text-2xl font-normal sm:text-3xl"
+          >
+            8 tableros por tema para abrir en un toque
+          </h2>
+          <p class="mt-2 text-sm leading-relaxed text-[var(--color-tinta-suave)] sm:text-base">
+            Cada tema incluye ejemplos de frases y abre el editor con plantilla, fotos de muestra y
+            área precargadas.
+          </p>
+        </div>
+
+        <div class="mt-8 grid grid-cols-2 gap-3.5 sm:gap-5 lg:grid-cols-4">
+          {TEMATICAS.map((tematica) => (
+            <article class="flex flex-col justify-between rounded-xl border border-[var(--color-borde)] bg-[var(--color-superficie)] p-3 sm:p-4">
+              <div>
+                <a href={`/vision-board/${tematica.slug}`} class="block">
+                  <MockupTablero
+                    plantillaId={tematica.plantillaId}
+                    tema={tematica.slug}
+                    etiqueta={tematica.etiquetaCorta}
+                    cita={tematica.frasesSugeridas[0] ?? tematica.resumen}
+                    variante="tarjeta"
+                  />
+                  <h3 class="mt-3 font-[family-name:var(--font-serif-editorial)] text-base font-normal text-[var(--color-tinta)] hover:text-[var(--color-acento)] sm:text-lg">
+                    {tematica.etiquetaCorta}
+                  </h3>
+                </a>
+                <p class="mt-1 text-xs leading-relaxed text-[var(--color-tinta-suave)]">
+                  {tematica.resumen}
+                </p>
+              </div>
+              <div class="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--color-borde)] pt-2.5 text-xs">
+                <a
+                  href={`/crear?tema=${tematica.slug}`}
+                  class="font-medium text-[var(--color-acento)] hover:text-[var(--color-acento-hover)]"
+                >
+                  Editar →
+                </a>
+                <a
+                  href={`/vision-board/${tematica.slug}`}
+                  class="text-[var(--color-tinta-suave)] hover:text-[var(--color-tinta)]"
+                >
+                  Ver ideas
+                </a>
+              </div>
+            </article>
+          ))}
+        </div>
+      </div>
+    </section>
+
     <!-- Pilares: privacidad, formatos y planificador de 12 meses -->
-    <section aria-labelledby="titulo-pilares" class="mx-auto max-w-5xl px-5 py-14 sm:px-6 sm:py-20">
+    <section aria-labelledby="titulo-pilares" class="mx-auto max-w-5xl px-5 py-12 sm:px-6 sm:py-18">
       <h2
         id="titulo-pilares"
         class="font-[family-name:var(--font-serif-editorial)] text-2xl font-normal sm:text-3xl"
@@ -287,11 +276,11 @@ const plantillasPorId = new Map(PLANTILLAS_APROBADAS.map((p) => [p.id, p]));
             02 · FORMATOS REALES
           </p>
           <h3 class="mt-2 font-[family-name:var(--font-serif-editorial)] text-xl font-normal">
-            De tu pantalla de bloqueo al ordenador
+            Fondo de pantalla y Stories 9:16
           </h3>
           <p class="mt-2 text-sm leading-relaxed text-[var(--color-tinta-suave)]">
-            Exporta gratis para iPhone, Android, escritorio o formato vertical para compartir,
-            manteniendo despejada la zona del reloj para que nada se corte.
+            Exporta gratis para iPhone, Android, Stories / Reel 9:16, escritorio o formato vertical
+            para compartir, manteniendo despejada la zona del reloj.
           </p>
         </article>
 
@@ -310,61 +299,26 @@ const plantillasPorId = new Map(PLANTILLAS_APROBADAS.map((p) => [p.id, p]));
       </div>
     </section>
 
-    <!-- Páginas temáticas SEO -->
-    <section
-      id="tematicas"
-      aria-labelledby="titulo-tematicas"
-      class="border-t border-[var(--color-borde)] bg-[var(--color-superficie-alt)]/55 py-14 sm:py-20"
-    >
-      <div class="mx-auto max-w-5xl px-5 sm:px-6">
-        <div class="max-w-2xl">
-          <p class="font-[family-name:var(--font-mono-editorial)] text-xs tracking-[0.14em] text-[var(--color-tinta-suave)] uppercase">
-            Empieza con un punto de partida
-          </p>
-          <h2
-            id="titulo-tematicas"
-            class="mt-2 font-[family-name:var(--font-serif-editorial)] text-2xl font-normal sm:text-3xl"
-          >
-            Ideas y plantillas por tema
-          </h2>
-          <p class="mt-2 text-sm leading-relaxed text-[var(--color-tinta-suave)] sm:text-base">
-            Elige el enfoque que más encaje contigo para ver ejemplos de frases y abrir el editor
-            con la plantilla y el área listas.
-          </p>
-        </div>
-
-        <div class="mt-8 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          {TEMATICAS.map((tematica) => (
-            <a
-              href={`/vision-board/${tematica.slug}`}
-              class="group flex flex-col justify-between rounded-xl border border-[var(--color-borde)] bg-[var(--color-superficie)] p-5 transition-colors hover:border-[var(--color-tinta-suave)]"
-            >
-              <div>
-                <h3 class="font-[family-name:var(--font-serif-editorial)] text-lg font-normal text-[var(--color-tinta)] group-hover:text-[var(--color-acento)]">
-                  {tematica.etiquetaCorta}
-                </h3>
-                <p class="mt-2 text-xs leading-relaxed text-[var(--color-tinta-suave)]">
-                  {tematica.resumen}
-                </p>
-              </div>
-              <span class="mt-4 inline-block text-xs font-medium text-[var(--color-acento)]">
-                Ver ideas →
-              </span>
-            </a>
-          ))}
-        </div>
-      </div>
-    </section>
-
-    <!-- Cierre editorial -->
-    <section class="mx-auto max-w-5xl px-5 pt-14 text-center sm:px-6 sm:pt-20">
-      <div class="rounded-xl border border-[var(--color-borde)] bg-[var(--color-superficie)] px-6 py-12">
-        <h2 class="font-[family-name:var(--font-serif-editorial)] text-2xl font-normal sm:text-3xl">
-          Tu tablero listo en pocos minutos
+    <!-- Cierre editorial + comunidad Instagram -->
+    <section class="mx-auto max-w-5xl px-5 pt-4 text-center sm:px-6">
+      <div class="rounded-xl border border-[var(--color-borde)] bg-[var(--color-superficie)] px-6 py-10">
+        <p class="font-[family-name:var(--font-mono-editorial)] text-xs tracking-[0.14em] text-[var(--color-acento)] uppercase">
+          Proyecto personal · Stibios ({HANDLE_INSTAGRAM})
+        </p>
+        <h2 class="mt-2 font-[family-name:var(--font-serif-editorial)] text-2xl font-normal sm:text-3xl">
+          Tu vision board {anio}, listo en pocos minutos
         </h2>
         <p class="mx-auto mt-3 max-w-lg text-sm leading-relaxed text-[var(--color-tinta-suave)] sm:text-base">
-          Abre el editor directamente, añade tus fotos desde el móvil o el ordenador y guarda tu
-          fondo sin crear cuenta.
+          Abre el editor directamente con una plantilla precargada, cambia las fotos por las tuyas
+          y, si lo subes a Stories, etiqueta a{' '}
+          <a
+            href={URL_INSTAGRAM}
+            rel="noopener noreferrer"
+            class="font-medium text-[var(--color-acento)] underline"
+          >
+            {HANDLE_INSTAGRAM}
+          </a>
+          .
         </p>
         <div class="mt-6">
           <a

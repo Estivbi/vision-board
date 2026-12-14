@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import {
   borrarTodosLosDatosLocales,
   cargarUrlsImagenesLocales,
@@ -18,12 +18,14 @@ import {
   obtenerPlantillaPorId,
   PLANTILLAS_APROBADAS,
 } from './composicion/plantillas';
+import { crearPiezasEjemplo, URLS_IMAGENES_MUESTRA } from './composicion/tablerosEjemplo';
 import type { AreaVida, Pieza } from './composicion/tipos';
 import { obtenerAnioObjetivo } from './exportacion/constantes';
 import { obtenerFormatoPorId } from './exportacion/formatos';
 import { ModalExportacion } from './exportacion/ModalExportacion';
 import { calcularZonaSegura } from './exportacion/zonaSegura';
 import {
+  crearEstadoInicial,
   parsearParametrosUrlEditor,
   reducerEditor,
   resolverEstadoInicialConUrl,
@@ -72,18 +74,18 @@ export function EditorApp() {
   if (paramsInicialesRef.current === null) {
     paramsInicialesRef.current =
       typeof window === 'undefined'
-        ? { plantillaId: undefined, area: undefined }
+        ? { plantillaId: undefined, area: undefined, temaSlug: undefined }
         : parsearParametrosUrlEditor(window.location.search);
   }
 
   // Inicialización síncrona desde localStorage para evitar parpadeo vacío o pérdida
-  // de ediciones si IndexedDB tarda o falla al cargar. Solo aplicamos `?plantilla=`
-  // cuando el tablero está vacío para no pisar nunca el trabajo guardado del usuario.
+  // de ediciones si IndexedDB tarda o falla al cargar. Si ya hay piezas guardadas y
+  // llega otra plantilla/tema por URL, no pisamos: preguntamos explícitamente al usuario.
   const resolucionInicialRef = useRef<ReturnType<typeof resolverEstadoInicialConUrl> | null>(null);
   if (resolucionInicialRef.current === null) {
     resolucionInicialRef.current = resolverEstadoInicialConUrl(
       leerTableroLocal(),
-      paramsInicialesRef.current.plantillaId,
+      paramsInicialesRef.current,
     );
   }
 
@@ -92,6 +94,15 @@ export function EditorApp() {
     undefined,
     () => resolucionInicialRef.current!.estado,
   );
+  const [propuestaPendiente, setPropuestaPendiente] = useState(
+    () => resolucionInicialRef.current?.conservoGuardadoConPiezas ?? false,
+  );
+  const [onboardingVisible, setOnboardingVisible] = useState(
+    () => !(resolucionInicialRef.current?.conservoGuardadoConPiezas ?? false),
+  );
+  const [pasoFotoHecho, setPasoFotoHecho] = useState(false);
+  const [pasoFraseHecho, setPasoFraseHecho] = useState(false);
+  const [pasoDescargaHecho, setPasoDescargaHecho] = useState(false);
   const [seccionEscritorio, setSeccionEscritorio] = useState<SeccionPanel>('texto');
   const [panelMovilAbierto, setPanelMovilAbierto] = useState<SeccionPanel | null>(null);
   const [areaActiva, setAreaActiva] = useState<AreaVida>(
@@ -130,6 +141,10 @@ export function EditorApp() {
   const omitirProximoGuardadoRef = useRef(true);
   const urlsRef = useRef<Record<string, string>>({});
   urlsRef.current = urlsImagenes;
+  const urlsImagenesCompletas = useMemo(
+    () => ({ ...URLS_IMAGENES_MUESTRA, ...urlsImagenes }),
+    [urlsImagenes],
+  );
 
   useEffect(() => {
     return () => {
@@ -290,6 +305,7 @@ export function EditorApp() {
 
           piezasAcumuladas.push(nuevaPieza);
           dispatch({ tipo: 'ANADIR_PIEZA', pieza: nuevaPieza });
+          setPasoFotoHecho(true);
           importadas += 1;
         } catch (err) {
           setMensajeError(err instanceof Error ? err.message : 'No se pudo procesar la foto.');
@@ -383,6 +399,7 @@ export function EditorApp() {
       },
     });
     setTextoNuevo('');
+    setPasoFraseHecho(true);
     setAnuncio(`Texto añadido: ${limpio}`);
   };
 
@@ -1183,7 +1200,7 @@ export function EditorApp() {
                 : 'text-[var(--color-tinta-suave)]'
             }`}
           >
-            Plan ({planAnual.metas.length})
+            Plan 12 meses ({planAnual.metas.length})
           </button>
         </div>
 
@@ -1195,7 +1212,7 @@ export function EditorApp() {
               onClick={() => alternarPanelMovil('proyecto')}
               className="min-h-[36px] rounded-md border border-[var(--color-borde)] bg-[var(--color-fondo)] px-2.5 text-xs lg:hidden"
             >
-              Datos
+              Copia
             </button>
             <button
               type="button"
@@ -1228,14 +1245,17 @@ export function EditorApp() {
                 dispatch({ tipo: 'RECOMPONER' });
                 setAnuncio('Piezas reorganizadas con composición automática.');
               }}
-              className="min-h-[36px] rounded-md border border-[var(--color-borde)] bg-[var(--color-fondo)] px-2.5 text-xs font-medium disabled:opacity-40 lg:px-3 lg:text-sm"
+              className="hidden min-h-[36px] rounded-md border border-[var(--color-borde)] bg-[var(--color-fondo)] px-2.5 text-xs font-medium disabled:opacity-40 sm:inline-flex sm:items-center lg:px-3 lg:text-sm"
             >
               Recomponer
             </button>
             <button
               ref={botonExportarRef}
               type="button"
-              onClick={() => setModalExportarAbierto(true)}
+              onClick={() => {
+                setPasoDescargaHecho(true);
+                setModalExportarAbierto(true);
+              }}
               className="min-h-[36px] rounded-md bg-[var(--color-acento)] px-3 text-xs font-medium text-white hover:bg-[var(--color-acento-hover)] lg:px-3.5 lg:text-sm"
             >
               Exportar
@@ -1244,13 +1264,109 @@ export function EditorApp() {
         )}
       </header>
 
+      {propuestaPendiente && (
+        <div
+          role="region"
+          aria-label="Confirmar plantilla sugerida"
+          className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-[var(--color-borde)] bg-[var(--color-superficie-alt)] px-3 py-2 text-xs lg:rounded-lg lg:border lg:px-4"
+        >
+          <p className="text-[var(--color-tinta)]">
+            Tienes un tablero guardado. ¿Quieres seguir con el tuyo o empezar de nuevo con esta
+            plantilla?
+          </p>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                setPropuestaPendiente(false);
+                if (typeof window !== 'undefined') {
+                  window.history.replaceState({}, '', '/crear');
+                }
+                setAnuncio('Sigues editando tu tablero guardado.');
+              }}
+              className="min-h-[32px] rounded-md border border-[var(--color-borde)] bg-[var(--color-superficie)] px-2.5 font-medium text-[var(--color-tinta)]"
+            >
+              Seguir con el mío
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                const plantillaNueva =
+                  paramsInicialesRef.current?.plantillaId ?? PLANTILLAS_APROBADAS[0]!.id;
+                const areaNueva = paramsInicialesRef.current?.area ?? areaActiva;
+                const nuevo = crearEstadoInicial({
+                  plantillaId: plantillaNueva,
+                  formatoId: tablero.formatoId,
+                  piezas: crearPiezasEjemplo({
+                    area: areaNueva,
+                    plantillaId: plantillaNueva,
+                    formatoId: tablero.formatoId,
+                  }),
+                }).presente;
+                dispatch({ tipo: 'REEMPLAZAR_TABLERO', tablero: nuevo });
+                setAreaActiva(areaNueva);
+                setPropuestaPendiente(false);
+                setOnboardingVisible(true);
+                if (typeof window !== 'undefined') {
+                  window.history.replaceState({}, '', '/crear');
+                }
+                setAnuncio(
+                  'Tablero nuevo precargado con la plantilla elegida. Puedes deshacer con ↶ si quieres volver al anterior.',
+                );
+              }}
+              className="min-h-[32px] rounded-md bg-[var(--color-acento)] px-2.5 font-medium text-white hover:bg-[var(--color-acento-hover)]"
+            >
+              Empezar con esta plantilla
+            </button>
+          </div>
+        </div>
+      )}
+
+      {modoVista === 'tablero' &&
+        onboardingVisible &&
+        !(pasoFotoHecho && pasoFraseHecho && pasoDescargaHecho) && (
+          <div
+            role="region"
+            aria-label="Pasos rápidos"
+            className="flex shrink-0 items-center justify-between gap-2 border-b border-[var(--color-borde)] bg-[var(--color-fondo)] px-3 py-1.5 text-[11px] text-[var(--color-tinta-suave)] lg:rounded-lg lg:border lg:px-4 lg:text-xs"
+          >
+            <ol className="flex flex-wrap items-center gap-x-3 gap-y-1">
+              <li
+                className={
+                  pasoFotoHecho
+                    ? 'text-[var(--color-tinta)] line-through'
+                    : 'font-medium text-[var(--color-tinta)]'
+                }
+              >
+                {pasoFotoHecho ? '✓' : '1.'} Cambia fotos
+              </li>
+              <li aria-hidden="true">→</li>
+              <li className={pasoFraseHecho ? 'text-[var(--color-tinta)] line-through' : ''}>
+                {pasoFraseHecho ? '✓' : '2.'} Elige frase
+              </li>
+              <li aria-hidden="true">→</li>
+              <li className={pasoDescargaHecho ? 'text-[var(--color-tinta)] line-through' : ''}>
+                {pasoDescargaHecho ? '✓' : '3.'} Descarga
+              </li>
+            </ol>
+            <button
+              type="button"
+              onClick={() => setOnboardingVisible(false)}
+              aria-label="Ocultar guía rápida"
+              className="inline-flex min-h-[32px] min-w-[32px] items-center justify-center rounded text-[var(--color-tinta-suave)] hover:text-[var(--color-tinta)]"
+            >
+              ✕
+            </button>
+          </div>
+        )}
+
       {(mensajeError || estadoGuardado === 'error') && (
         <div
           role="alert"
           className="shrink-0 border-b border-[var(--color-acento)] bg-[var(--color-superficie)] px-3 py-2 text-xs text-[var(--color-acento)] lg:rounded-lg lg:border lg:px-4 lg:text-sm"
         >
           {mensajeError ??
-            'No se pudo guardar automáticamente en este navegador (modo privado o sin espacio). Puedes descargar una copia en Datos.'}
+            'No se pudo guardar automáticamente en este navegador (modo privado o sin espacio). Puedes descargar una copia en Copia.'}
         </div>
       )}
 
@@ -1260,7 +1376,7 @@ export function EditorApp() {
           plan={planAnual}
           mesActivo={mesActivoPlan}
           paleta={paleta}
-          urlsImagenes={urlsImagenes}
+          urlsImagenes={urlsImagenesCompletas}
           idsImagenesActivasTablero={tablero.piezas
             .filter((p): p is Extract<Pieza, { tipo: 'imagen' }> => p.tipo === 'imagen')
             .map((p) => p.imagenId)}
@@ -1310,7 +1426,7 @@ export function EditorApp() {
                 plantilla={plantilla}
                 paleta={paleta}
                 seleccionId={estado.seleccionId}
-                urlsImagenes={urlsImagenes}
+                urlsImagenes={urlsImagenesCompletas}
                 mostrarRelojGuia={tablero.mantenerZonaReloj}
                 onSeleccionar={(id) => dispatch({ tipo: 'SELECCIONAR_PIEZA', id })}
                 onTransformar={(id, cambios, registrarHistorial) =>
@@ -1440,7 +1556,7 @@ export function EditorApp() {
                   ['texto', 'Texto'],
                   ['estilo', 'Estilo'],
                   ['capas', `Capas (${tablero.piezas.length})`],
-                  ['proyecto', 'Datos'],
+                  ['proyecto', 'Copia'],
                 ] as const
               ).map(([id, etiqueta]) => (
                 <button
@@ -1474,7 +1590,24 @@ export function EditorApp() {
         formatoOrigen={formato}
         plantilla={plantilla}
         paleta={paleta}
-        urlsImagenes={urlsImagenes}
+        urlsImagenes={urlsImagenesCompletas}
+        utm={utmInicialRef.current}
+        onNuevoTablero={() => {
+          const nuevo = crearEstadoInicial({
+            plantillaId: tablero.plantillaId,
+            formatoId: tablero.formatoId,
+            piezas: crearPiezasEjemplo({
+              area: areaActiva,
+              plantillaId: tablero.plantillaId,
+              formatoId: tablero.formatoId,
+            }),
+          }).presente;
+          dispatch({ tipo: 'REEMPLAZAR_TABLERO', tablero: nuevo });
+          setModalExportarAbierto(false);
+          setAnuncio(
+            'Nuevo tablero de ejemplo listo para editar. Puedes deshacer con ↶ si quieres recuperar el anterior.',
+          );
+        }}
         onCerrar={() => {
           setModalExportarAbierto(false);
           botonExportarRef.current?.focus();
