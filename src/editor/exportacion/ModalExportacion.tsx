@@ -64,6 +64,7 @@ export function ModalExportacion({
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [generando, setGenerando] = useState(false);
   const [exportacionCompletada, setExportacionCompletada] = useState(false);
+  const [confirmandoNuevo, setConfirmandoNuevo] = useState(false);
   const [copiado, setCopiado] = useState<'enlace' | 'hashtags' | null>(null);
   const [errorExport, setErrorExport] = useState<string | null>(null);
 
@@ -92,6 +93,7 @@ export function ModalExportacion({
       setErrorExport(null);
       setAnuncioModal('');
       setExportacionCompletada(false);
+      setConfirmandoNuevo(false);
       setCopiado(null);
       if (!dialog.open) {
         dialog.showModal();
@@ -165,8 +167,27 @@ export function ModalExportacion({
   }, []);
 
   const formatoActivo = obtenerFormatoPorId(formatoId) ?? formatoOrigen;
+  const esFormatoRedes =
+    formatoActivo.id === 'movil-generico' || formatoActivo.id === 'redes-vertical';
   const formatosGratis = FORMATOS_EXPORTACION.filter((f) => f.plan === 'gratis');
   const formatosPro = FORMATOS_EXPORTACION.filter((f) => f.plan === 'pro');
+
+  const copiarEnlaceWeb = async () => {
+    const url =
+      typeof window !== 'undefined' ? `${window.location.origin}/?utm_source=compartido` : '';
+    try {
+      await navigator.clipboard.writeText(url);
+      setCopiado('enlace');
+      registrarEvento({
+        tipo: 'compartido_copiado',
+        objetivo: 'enlace',
+        ...(utm ? { utm } : {}),
+      });
+      setAnuncioModal('Enlace copiado.');
+    } catch {
+      setAnuncioModal('No se pudo copiar el enlace.');
+    }
+  };
 
   const manejarAccionSalida = async (preferirCompartir: boolean) => {
     if (!resultado) return;
@@ -410,79 +431,110 @@ export function ModalExportacion({
                 data-testid="pantalla-cierre-compartido"
                 className="mt-auto flex flex-col gap-2.5 rounded-xl border border-[var(--color-borde)] bg-[var(--color-superficie-alt)] p-3.5"
               >
-                <p className="font-[family-name:var(--font-serif-editorial)] text-base text-[var(--color-tinta)]">
-                  ¡Listo! Súbelo a Stories y etiquétanos
-                </p>
-                <p className="text-xs leading-relaxed text-[var(--color-tinta-suave)]">
-                  Etiqueta a{' '}
-                  <strong className="text-[var(--color-tinta)]">{HANDLE_INSTAGRAM}</strong> para
-                  compartir tu tablero {obtenerAnioObjetivo()}.
-                </p>
-                <p className="rounded-md border border-[var(--color-borde)] bg-[var(--color-superficie)] p-2 font-[family-name:var(--font-mono-editorial)] text-[11px] text-[var(--color-tinta)]">
-                  Mi vision board {obtenerAnioObjetivo()} hecho con {HANDLE_INSTAGRAM} #visionboard
-                  {obtenerAnioObjetivo()} #visionboard #metas{obtenerAnioObjetivo()}
-                </p>
-                <div className="grid grid-cols-2 gap-1.5">
-                  <button
-                    type="button"
-                    onClick={async () => {
-                      const anio = obtenerAnioObjetivo();
-                      const texto = `Mi vision board ${anio} hecho con ${HANDLE_INSTAGRAM} #visionboard${anio} #visionboard #metas${anio}`;
-                      try {
-                        await navigator.clipboard.writeText(texto);
-                        setCopiado('hashtags');
-                        registrarEvento({
-                          tipo: 'compartido_copiado',
-                          objetivo: 'hashtags',
-                          ...(utm ? { utm } : {}),
-                        });
-                        setAnuncioModal('Texto y hashtags copiados.');
-                      } catch {
-                        setAnuncioModal('No se pudo copiar automáticamente.');
-                      }
-                    }}
-                    className="min-h-[38px] rounded-md bg-[var(--color-acento)] px-2.5 text-xs font-medium text-white hover:bg-[var(--color-acento-hover)]"
-                  >
-                    {copiado === 'hashtags' ? '✓ Copiado' : 'Copiar texto'}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={async () => {
-                      const url =
-                        typeof window !== 'undefined'
-                          ? `${window.location.origin}/?utm_source=compartido`
-                          : '';
-                      try {
-                        await navigator.clipboard.writeText(url);
-                        setCopiado('enlace');
-                        registrarEvento({
-                          tipo: 'compartido_copiado',
-                          objetivo: 'enlace',
-                          ...(utm ? { utm } : {}),
-                        });
-                        setAnuncioModal('Enlace copiado.');
-                      } catch {
-                        setAnuncioModal('No se pudo copiar el enlace.');
-                      }
-                    }}
-                    className="min-h-[38px] rounded-md border border-[var(--color-borde)] bg-[var(--color-superficie)] px-2.5 text-xs font-medium text-[var(--color-tinta)]"
-                  >
-                    {copiado === 'enlace' ? '✓ Enlace copiado' : 'Copiar enlace'}
-                  </button>
-                </div>
-                <div className="flex items-center justify-between gap-2 pt-1">
-                  {onNuevoTablero && (
+                {esFormatoRedes ? (
+                  <>
+                    <p className="font-[family-name:var(--font-serif-editorial)] text-base text-[var(--color-tinta)]">
+                      ¡Listo! Súbelo a Stories y etiquétanos
+                    </p>
+                    <p className="text-xs leading-relaxed text-[var(--color-tinta-suave)]">
+                      Etiqueta a{' '}
+                      <strong className="text-[var(--color-tinta)]">{HANDLE_INSTAGRAM}</strong> para
+                      compartir tu tablero {obtenerAnioObjetivo()}.
+                    </p>
+                    <p className="rounded-md border border-[var(--color-borde)] bg-[var(--color-superficie)] p-2 font-[family-name:var(--font-mono-editorial)] text-[11px] text-[var(--color-tinta)]">
+                      Mi vision board {obtenerAnioObjetivo()} hecho con {HANDLE_INSTAGRAM}{' '}
+                      #visionboard{obtenerAnioObjetivo()} #visionboard #metas
+                      {obtenerAnioObjetivo()}
+                    </p>
+                    <div className="grid grid-cols-2 gap-1.5">
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          const anio = obtenerAnioObjetivo();
+                          const texto = `Mi vision board ${anio} hecho con ${HANDLE_INSTAGRAM} #visionboard${anio} #visionboard #metas${anio}`;
+                          try {
+                            await navigator.clipboard.writeText(texto);
+                            setCopiado('hashtags');
+                            registrarEvento({
+                              tipo: 'compartido_copiado',
+                              objetivo: 'hashtags',
+                              ...(utm ? { utm } : {}),
+                            });
+                            setAnuncioModal('Texto y hashtags copiados.');
+                          } catch {
+                            setAnuncioModal('No se pudo copiar automáticamente.');
+                          }
+                        }}
+                        className="min-h-[38px] rounded-md bg-[var(--color-acento)] px-2.5 text-xs font-medium text-white hover:bg-[var(--color-acento-hover)]"
+                      >
+                        {copiado === 'hashtags' ? '✓ Copiado' : 'Copiar texto'}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => void copiarEnlaceWeb()}
+                        className="min-h-[38px] rounded-md border border-[var(--color-borde)] bg-[var(--color-superficie)] px-2.5 text-xs font-medium text-[var(--color-tinta)]"
+                      >
+                        {copiado === 'enlace' ? '✓ Enlace copiado' : 'Copiar enlace'}
+                      </button>
+                    </div>
+                  </>
+                ) : (
+                  <>
+                    <p className="font-[family-name:var(--font-serif-editorial)] text-base text-[var(--color-tinta)]">
+                      ¡Listo! Tu vision board ya está guardado
+                    </p>
+                    <p className="text-xs leading-relaxed text-[var(--color-tinta-suave)]">
+                      {formatoActivo.esPantallaBloqueo
+                        ? 'Al ponerlo de fondo en el móvil, pellizca ligeramente hacia dentro si el sistema intenta ampliarlo para mantener libre el reloj.'
+                        : 'Puedes compartir la herramienta o exportar también una versión para Stories 9:16.'}
+                    </p>
                     <button
                       type="button"
-                      onClick={onNuevoTablero}
-                      className="text-xs font-medium text-[var(--color-acento)] underline"
+                      onClick={() => void copiarEnlaceWeb()}
+                      className="min-h-[38px] w-full rounded-md border border-[var(--color-borde)] bg-[var(--color-superficie)] px-2.5 text-xs font-medium text-[var(--color-tinta)]"
                     >
-                      Haz otro tablero
+                      {copiado === 'enlace' ? '✓ Enlace copiado' : 'Copiar enlace de la web'}
                     </button>
-                  )}
+                  </>
+                )}
+
+                <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                  {onNuevoTablero &&
+                    (confirmandoNuevo ? (
+                      <div className="flex items-center gap-2 text-xs">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setConfirmandoNuevo(false);
+                            onNuevoTablero();
+                          }}
+                          className="rounded bg-[var(--color-acento)] px-2 py-1 font-medium text-white"
+                        >
+                          Sí, empezar otro
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setConfirmandoNuevo(false)}
+                          className="text-[var(--color-tinta-suave)] underline"
+                        >
+                          Cancelar
+                        </button>
+                      </div>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => setConfirmandoNuevo(true)}
+                        className="text-xs font-medium text-[var(--color-acento)] underline"
+                      >
+                        Haz otro tablero
+                      </button>
+                    ))}
                   <button
                     type="button"
-                    onClick={() => setExportacionCompletada(false)}
+                    onClick={() => {
+                      setConfirmandoNuevo(false);
+                      setExportacionCompletada(false);
+                    }}
                     className="text-xs text-[var(--color-tinta-suave)] underline"
                   >
                     Exportar otro tamaño
@@ -521,24 +573,7 @@ export function ModalExportacion({
                   )}
                   <button
                     type="button"
-                    onClick={async () => {
-                      const url =
-                        typeof window !== 'undefined'
-                          ? `${window.location.origin}/?utm_source=compartido`
-                          : '';
-                      try {
-                        await navigator.clipboard.writeText(url);
-                        setCopiado('enlace');
-                        registrarEvento({
-                          tipo: 'compartido_copiado',
-                          objetivo: 'enlace',
-                          ...(utm ? { utm } : {}),
-                        });
-                        setAnuncioModal('Enlace copiado.');
-                      } catch {
-                        setAnuncioModal('No se pudo copiar el enlace.');
-                      }
-                    }}
+                    onClick={() => void copiarEnlaceWeb()}
                     className={`min-h-[38px] w-full rounded-lg border border-[var(--color-borde)] bg-[var(--color-fondo)] px-3 text-xs font-medium ${
                       puedeCompartir ? '' : 'sm:col-span-2'
                     }`}

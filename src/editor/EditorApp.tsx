@@ -1279,6 +1279,9 @@ export function EditorApp() {
               type="button"
               onClick={() => {
                 setPropuestaPendiente(false);
+                if (typeof window !== 'undefined') {
+                  window.history.replaceState({}, '', '/crear');
+                }
                 setAnuncio('Sigues editando tu tablero guardado.');
               }}
               className="min-h-[32px] rounded-md border border-[var(--color-borde)] bg-[var(--color-superficie)] px-2.5 font-medium text-[var(--color-tinta)]"
@@ -1300,11 +1303,16 @@ export function EditorApp() {
                     formatoId: tablero.formatoId,
                   }),
                 }).presente;
-                dispatch({ tipo: 'CARGAR_TABLERO', tablero: nuevo });
+                dispatch({ tipo: 'REEMPLAZAR_TABLERO', tablero: nuevo });
                 setAreaActiva(areaNueva);
                 setPropuestaPendiente(false);
                 setOnboardingVisible(true);
-                setAnuncio('Tablero nuevo precargado con la plantilla elegida.');
+                if (typeof window !== 'undefined') {
+                  window.history.replaceState({}, '', '/crear');
+                }
+                setAnuncio(
+                  'Tablero nuevo precargado con la plantilla elegida. Puedes deshacer con ↶ si quieres volver al anterior.',
+                );
               }}
               className="min-h-[32px] rounded-md bg-[var(--color-acento)] px-2.5 font-medium text-white hover:bg-[var(--color-acento-hover)]"
             >
@@ -1318,6 +1326,7 @@ export function EditorApp() {
         onboardingVisible &&
         !(pasoFotoHecho && pasoFraseHecho && pasoDescargaHecho) && (
           <div
+            role="region"
             aria-label="Pasos rápidos"
             className="flex shrink-0 items-center justify-between gap-2 border-b border-[var(--color-borde)] bg-[var(--color-fondo)] px-3 py-1.5 text-[11px] text-[var(--color-tinta-suave)] lg:rounded-lg lg:border lg:px-4 lg:text-xs"
           >
@@ -1344,7 +1353,7 @@ export function EditorApp() {
               type="button"
               onClick={() => setOnboardingVisible(false)}
               aria-label="Ocultar guía rápida"
-              className="rounded px-1.5 py-0.5 text-[var(--color-tinta-suave)] hover:text-[var(--color-tinta)]"
+              className="inline-flex min-h-[32px] min-w-[32px] items-center justify-center rounded text-[var(--color-tinta-suave)] hover:text-[var(--color-tinta)]"
             >
               ✕
             </button>
@@ -1593,9 +1602,11 @@ export function EditorApp() {
               formatoId: tablero.formatoId,
             }),
           }).presente;
-          dispatch({ tipo: 'CARGAR_TABLERO', tablero: nuevo });
+          dispatch({ tipo: 'REEMPLAZAR_TABLERO', tablero: nuevo });
           setModalExportarAbierto(false);
-          setAnuncio('Nuevo tablero de ejemplo listo para editar.');
+          setAnuncio(
+            'Nuevo tablero de ejemplo listo para editar. Puedes deshacer con ↶ si quieres recuperar el anterior.',
+          );
         }}
         onCerrar={() => {
           setModalExportarAbierto(false);

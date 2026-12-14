@@ -1,4 +1,3 @@
-import { obtenerTematicaPorSlug } from '../../contenido/tematicas';
 import { componerAutomaticamente } from '../composicion/autoComposicion';
 import {
   AREAS_VIDA,
@@ -7,6 +6,7 @@ import {
   PLANTILLAS_APROBADAS,
 } from '../composicion/plantillas';
 import { crearPiezasEjemplo } from '../composicion/tablerosEjemplo';
+import { obtenerMapeoTemaEditor } from '../composicion/temasMapa';
 import {
   VERSION_ESQUEMA_ACTUAL,
   type AreaVida,
@@ -82,6 +82,11 @@ export type AccionEditor =
   | { readonly tipo: 'ALTERNAR_ARMONIZACION' }
   | { readonly tipo: 'RECOMPONER' }
   | { readonly tipo: 'CARGAR_TABLERO'; readonly tablero: Tablero }
+  | {
+      /** Sustituye el tablero conservando el anterior en `pasado` para permitir Deshacer. */
+      readonly tipo: 'REEMPLAZAR_TABLERO';
+      readonly tablero: Tablero;
+    }
   | { readonly tipo: 'REINICIAR_TABLERO' }
   | { readonly tipo: 'DESHACER' }
   | { readonly tipo: 'REHACER' };
@@ -136,7 +141,7 @@ export interface ParametrosUrlEditor {
 export function parsearParametrosUrlEditor(search: string): ParametrosUrlEditor {
   const params = new URLSearchParams(search);
   const temaParam = params.get('tema');
-  const tematica = temaParam ? obtenerTematicaPorSlug(temaParam) : undefined;
+  const tematica = temaParam ? obtenerMapeoTemaEditor(temaParam) : undefined;
   const plantillaParam = params.get('plantilla');
   const areaParam = params.get('area');
 
@@ -175,6 +180,9 @@ export function resolverEstadoInicialConUrl(
     : undefined;
 
   if (guardado && guardado.piezas.length > 0) {
+    const pideCambio =
+      Boolean(normalizado.temaSlug) ||
+      (Boolean(plantillaAprobada) && plantillaAprobada !== guardado.plantillaId);
     return {
       estado: {
         pasado: [],
@@ -182,7 +190,7 @@ export function resolverEstadoInicialConUrl(
         futuro: [],
         seleccionId: null,
       },
-      conservoGuardadoConPiezas: Boolean(plantillaAprobada || normalizado.temaSlug),
+      conservoGuardadoConPiezas: pideCambio,
     };
   }
 
@@ -532,6 +540,9 @@ export function reducerEditor(estado: EstadoEditor, accion: AccionEditor): Estad
         futuro: [],
         seleccionId: null,
       };
+
+    case 'REEMPLAZAR_TABLERO':
+      return registrarCambio(estado, accion.tablero, null);
 
     case 'REINICIAR_TABLERO':
       return crearEstadoInicial();
