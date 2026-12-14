@@ -40,10 +40,10 @@ test('planificador de 12 meses: convertir pieza en meta, mover de mes, persistir
     .first()
     .click();
   await page.getByRole('button', { name: 'Convertir en meta del planificador' }).click();
-  await expect(page.getByRole('button', { name: /Plan \(1\)/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: /Plan 12 meses \(1\)/ })).toBeVisible();
 
   // 2. Entrar al planificador, mover la meta de Enero a Marzo y marcarla como hecha
-  await page.getByRole('button', { name: /Plan \(1\)/ }).click();
+  await page.getByRole('button', { name: /Plan 12 meses \(1\)/ }).click();
   await expect(page.getByRole('heading', { name: /Planificador/ })).toBeVisible();
 
   const selectorMes = page.getByRole('combobox', {
@@ -57,7 +57,7 @@ test('planificador de 12 meses: convertir pieza en meta, mover de mes, persistir
 
   // 3. Recargar y confirmar que la meta persiste en Marzo, con área Viajes y completada
   await page.reload();
-  await page.getByRole('button', { name: /Plan \(1\)/ }).click();
+  await page.getByRole('button', { name: /Plan 12 meses \(1\)/ }).click();
   await expect(page.getByText(/1 de 1 metas completadas \(100 %\)/)).toBeVisible();
   await expect(
     page.getByRole('combobox', {
@@ -90,7 +90,7 @@ test('cabecera móvil (360×800): conmutador Tablero / Plan accesible sin desbor
   await page.setViewportSize({ width: 360, height: 800 });
   await page.goto('/crear');
 
-  const botonPlan = page.getByRole('button', { name: /Plan \(0\)/ });
+  const botonPlan = page.getByRole('button', { name: /Plan 12 meses \(0\)/ });
   await expect(botonPlan).toBeVisible();
   const caja = await botonPlan.boundingBox();
   expect(caja).not.toBeNull();

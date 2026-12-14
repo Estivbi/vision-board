@@ -21,7 +21,7 @@ describe('interfaz de medición sin cookies y constantes de temporada', () => {
     expect(obtenerAnioObjetivo(new Date(2026, 11, 13))).toBe(2027);
     expect(obtenerAnioObjetivo(new Date(2027, 0, 15))).toBe(2027);
     expect(obtenerAnioObjetivo(new Date(2027, 9, 1))).toBe(2028);
-    expect(DOMINIO_MARCA_AGUA).toBe('@caroldev3');
+    expect(DOMINIO_MARCA_AGUA).toBe('stibios · @caroldev3');
     expect(RUTA_CORTA_MARCA_AGUA).toBe('');
   });
 
@@ -62,8 +62,9 @@ describe('interfaz de medición sin cookies y constantes de temporada', () => {
     registrarEvento({ tipo: 'clic_pro', origen: 'formato_pro', detalle: 'poster-a3' });
     registrarEvento({ tipo: 'meta_creada', origen: 'tablero' });
     registrarEvento({ tipo: 'fondo_plan_exportado', alcance: 'mes' });
+    registrarEvento({ tipo: 'compartido_copiado', objetivo: 'hashtags' });
 
-    expect(enviados).toHaveLength(4);
+    expect(enviados).toHaveLength(5);
     expect(enviados[0]?.utm).toEqual({ source: 'instagram' });
   });
 

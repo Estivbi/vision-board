@@ -64,18 +64,19 @@ test('flujo completo: subir foto, persistencia tras recarga, exportar sin EXIF y
   // 1. Subir foto sintética desde fixtures/ y añadir una frase sugerida
   const inputFoto = page.locator('input[type="file"][accept*="image/jpeg"]');
   await inputFoto.setInputFiles('fixtures/muestra/viaje.jpg');
-  await expect(page.getByRole('button', { name: /Capas \(1\)/ }).first()).toBeVisible();
+  // El editor abre precargado con 5 piezas de ejemplo; al subir 1 foto pasa a 6
+  await expect(page.getByRole('button', { name: /Capas \(6\)/ }).first()).toBeVisible();
 
   await page
     .getByRole('button', { name: /\+ Conocer la costa en otoño sin prisas/ })
     .first()
     .click();
-  await expect(page.getByRole('button', { name: /Capas \(2\)/ }).first()).toBeVisible();
+  await expect(page.getByRole('button', { name: /Capas \(7\)/ }).first()).toBeVisible();
 
   // Esperamos el debounce de autoguardado (400 ms) y recargamos la página
   await page.waitForTimeout(600);
   await page.reload();
-  await expect(page.getByRole('button', { name: /Capas \(2\)/ }).first()).toBeVisible();
+  await expect(page.getByRole('button', { name: /Capas \(7\)/ }).first()).toBeVisible();
 
   // 2. Abrir modal de exportación y descargar PNG y JPG verificando dimensiones y ausencia de EXIF
   await page.getByRole('button', { name: 'Exportar' }).click();
@@ -107,7 +108,7 @@ test('flujo completo: subir foto, persistencia tras recarga, exportar sin EXIF y
   await expect(page.getByText(/1920 × 1080 px/)).toBeVisible();
   const [descargaEscritorio] = await Promise.all([
     page.waitForEvent('download'),
-    page.getByRole('button', { name: /Descargar fondo de pantalla/ }).click(),
+    page.getByRole('button', { name: /Descargar imagen/ }).click(),
   ]);
   const bytesEscritorio = await leerBytesDescarga(descargaEscritorio);
   expect(leerDimensionesPng(bytesEscritorio)).toEqual({ ancho: 1920, alto: 1080 });
@@ -116,7 +117,7 @@ test('flujo completo: subir foto, persistencia tras recarga, exportar sin EXIF y
   await page.getByRole('button', { name: /Cerrar/ }).click();
 
   // 3. Borrar todos los datos locales y verificar que localStorage queda vacío tras esperar >400ms
-  await page.getByRole('button', { name: 'Datos' }).last().click();
+  await page.getByRole('button', { name: 'Copia' }).last().click();
   await page.getByRole('button', { name: 'Borrar todos los datos locales' }).click();
   await page.getByRole('button', { name: 'Sí, borrar todo' }).click();
   await expect(page.getByRole('button', { name: /Capas \(0\)/ }).first()).toBeVisible();

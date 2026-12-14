@@ -1,3 +1,4 @@
+import { obtenerTematicaPorSlug } from '../../contenido/tematicas';
 import { componerAutomaticamente } from '../composicion/autoComposicion';
 import {
   AREAS_VIDA,
@@ -5,6 +6,7 @@ import {
   obtenerPlantillaPorId,
   PLANTILLAS_APROBADAS,
 } from '../composicion/plantillas';
+import { crearPiezasEjemplo } from '../composicion/tablerosEjemplo';
 import {
   VERSION_ESQUEMA_ACTUAL,
   type AreaVida,
@@ -124,37 +126,52 @@ export function crearEstadoInicial(opciones: OpcionesEstadoInicial = {}): Estado
 export interface ParametrosUrlEditor {
   readonly plantillaId: string | undefined;
   readonly area: AreaVida | undefined;
+  readonly temaSlug: string | undefined;
 }
 
 /**
- * Parsea y valida `?plantilla=` y `?area=` contra las listas cerradas del producto
- * (solo plantillas aprobadas y áreas válidas), ignorando borradores o valores arbitrarios.
+ * Parsea y valida `?tema=`, `?plantilla=` y `?area=` contra las listas cerradas del producto
+ * (solo temáticas existentes, plantillas aprobadas y áreas válidas), ignorando valores arbitrarios.
  */
 export function parsearParametrosUrlEditor(search: string): ParametrosUrlEditor {
   const params = new URLSearchParams(search);
+  const temaParam = params.get('tema');
+  const tematica = temaParam ? obtenerTematicaPorSlug(temaParam) : undefined;
   const plantillaParam = params.get('plantilla');
   const areaParam = params.get('area');
 
+  const plantillaExplicita = PLANTILLAS_APROBADAS.find((p) => p.id === plantillaParam)?.id;
+  const areaExplicita = AREAS_VIDA.find((a) => a.id === areaParam)?.id;
+
   return {
-    plantillaId: PLANTILLAS_APROBADAS.find((p) => p.id === plantillaParam)?.id,
-    area: AREAS_VIDA.find((a) => a.id === areaParam)?.id,
+    plantillaId: plantillaExplicita ?? tematica?.plantillaId,
+    area: areaExplicita ?? tematica?.area,
+    temaSlug: tematica?.slug,
   };
 }
 
 /**
  * Resuelve el estado inicial del editor combinando el tablero guardado en localStorage
- * con una posible plantilla sugerida por URL (`?plantilla=...`).
+ * con los parámetros de URL (`?tema=`, `?plantilla=`, `?area=`).
  *
- * Invariante: si el usuario ya tiene piezas guardadas, NUNCA se pisa su tablero.
- * Si el tablero guardado está vacío y llega una plantilla aprobada, se aplica conservando
- * el formato elegido previamente.
+ * Invariantes:
+ * 1. Si el usuario ya tiene piezas guardadas, NUNCA se pisa su tablero automáticamente;
+ *    se devuelve `conservoGuardadoConPiezas: true` si llega otra plantilla/tema para que
+ *    la UI pregunte explícitamente «¿seguir con tu tablero o empezar de nuevo?».
+ * 2. Si no hay tablero guardado (o está vacío), precarga un tablero de ejemplo editable
+ *    y completo (4 fotos locales + cita del área) para evitar el lienzo vacío inicial.
  */
 export function resolverEstadoInicialConUrl(
   guardado: Tablero | null,
-  plantillaUrl: string | undefined,
+  params: string | ParametrosUrlEditor | undefined,
 ): { estado: EstadoEditor; conservoGuardadoConPiezas: boolean } {
-  const plantillaAprobada = plantillaUrl
-    ? PLANTILLAS_APROBADAS.find((p) => p.id === plantillaUrl)?.id
+  const normalizado: ParametrosUrlEditor =
+    typeof params === 'string'
+      ? { plantillaId: params, area: undefined, temaSlug: undefined }
+      : (params ?? { plantillaId: undefined, area: undefined, temaSlug: undefined });
+
+  const plantillaAprobada = normalizado.plantillaId
+    ? PLANTILLAS_APROBADAS.find((p) => p.id === normalizado.plantillaId)?.id
     : undefined;
 
   if (guardado && guardado.piezas.length > 0) {
@@ -165,31 +182,26 @@ export function resolverEstadoInicialConUrl(
         futuro: [],
         seleccionId: null,
       },
-      conservoGuardadoConPiezas: Boolean(plantillaAprobada),
+      conservoGuardadoConPiezas: Boolean(plantillaAprobada || normalizado.temaSlug),
     };
   }
 
-  if (guardado && !plantillaAprobada) {
-    return {
-      estado: {
-        pasado: [],
-        presente: guardado,
-        futuro: [],
-        seleccionId: null,
-      },
-      conservoGuardadoConPiezas: false,
-    };
-  }
+  const plantillaDestino =
+    plantillaAprobada ?? guardado?.plantillaId ?? PLANTILLAS_APROBADAS[0]!.id;
+  const formatoDestino = guardado?.formatoId ?? 'movil-iphone';
+  const areaDestino = normalizado.area ?? 'viajes';
+  const piezasEjemplo = crearPiezasEjemplo({
+    area: areaDestino,
+    plantillaId: plantillaDestino,
+    formatoId: formatoDestino,
+  });
 
   return {
-    estado: crearEstadoInicial(
-      plantillaAprobada
-        ? {
-            plantillaId: plantillaAprobada,
-            ...(guardado ? { formatoId: guardado.formatoId } : {}),
-          }
-        : {},
-    ),
+    estado: crearEstadoInicial({
+      plantillaId: plantillaDestino,
+      formatoId: formatoDestino,
+      piezas: piezasEjemplo,
+    }),
     conservoGuardadoConPiezas: false,
   };
 }

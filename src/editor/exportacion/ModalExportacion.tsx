@@ -1,6 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
-import { registrarEvento } from '../analitica/medicion';
+import { registrarEvento, type ContextoUtm } from '../analitica/medicion';
 import type { FormatoExportacion, Paleta, Plantilla, Tablero } from '../composicion/tipos';
+import {
+  HANDLE_INSTAGRAM,
+  URL_INSTAGRAM,
+  URL_LISTA_ESPERA_PRO,
+  obtenerAnioObjetivo,
+} from './constantes';
 import { FORMATOS_EXPORTACION, obtenerFormatoPorId } from './formatos';
 import {
   compartirODescargarBlob,
@@ -17,6 +23,8 @@ interface ModalExportacionProps {
   readonly plantilla: Plantilla;
   readonly paleta: Paleta;
   readonly urlsImagenes: Readonly<Record<string, string>>;
+  readonly utm?: ContextoUtm | undefined;
+  readonly onNuevoTablero?: () => void;
   readonly onCerrar: () => void;
   readonly onAnunciar: (mensaje: string) => void;
 }
@@ -39,6 +47,8 @@ export function ModalExportacion({
   plantilla,
   paleta,
   urlsImagenes,
+  utm,
+  onNuevoTablero,
   onCerrar,
   onAnunciar,
 }: ModalExportacionProps) {
@@ -53,6 +63,8 @@ export function ModalExportacion({
   const [resultado, setResultado] = useState<ResultadoExportacion | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [generando, setGenerando] = useState(false);
+  const [exportacionCompletada, setExportacionCompletada] = useState(false);
+  const [copiado, setCopiado] = useState<'enlace' | 'hashtags' | null>(null);
   const [errorExport, setErrorExport] = useState<string | null>(null);
 
   const dialogRef = useRef<HTMLDialogElement | null>(null);
@@ -79,6 +91,8 @@ export function ModalExportacion({
       setAvisoPro(null);
       setErrorExport(null);
       setAnuncioModal('');
+      setExportacionCompletada(false);
+      setCopiado(null);
       if (!dialog.open) {
         dialog.showModal();
       }
@@ -103,6 +117,7 @@ export function ModalExportacion({
 
     let cancelado = false;
     limpiarPreview();
+    setExportacionCompletada(false);
     setGenerando(true);
     setErrorExport(null);
 
@@ -168,7 +183,9 @@ export function ModalExportacion({
           formatoId: formatoActivo.id,
           tipoArchivo,
           via: 'compartir',
+          ...(utm ? { utm } : {}),
         });
+        setExportacionCompletada(true);
         const msg = 'Tablero enviado a la hoja de compartir del dispositivo.';
         setAnuncioModal(msg);
         onAnunciar(msg);
@@ -178,7 +195,9 @@ export function ModalExportacion({
           formatoId: formatoActivo.id,
           tipoArchivo,
           via: 'descarga',
+          ...(utm ? { utm } : {}),
         });
+        setExportacionCompletada(true);
         const msg = `Imagen descargada: ${resultado.nombreArchivo}`;
         setAnuncioModal(msg);
         onAnunciar(msg);
@@ -361,12 +380,22 @@ export function ModalExportacion({
                 ))}
               </div>
               {avisoPro && (
-                <p
+                <div
                   role="status"
-                  className="mt-2 rounded-md bg-[var(--color-superficie-alt)] p-2 text-xs text-[var(--color-tinta-suave)]"
+                  className="mt-2 rounded-md bg-[var(--color-superficie-alt)] p-2.5 text-xs text-[var(--color-tinta-suave)]"
                 >
-                  {avisoPro}
-                </p>
+                  <p>{avisoPro}</p>
+                  <a
+                    href={URL_LISTA_ESPERA_PRO || URL_INSTAGRAM}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="mt-1.5 inline-block font-medium text-[var(--color-acento)] underline"
+                  >
+                    {URL_LISTA_ESPERA_PRO
+                      ? 'Apúntarme a la lista de espera Pro →'
+                      : `Avísame por ${HANDLE_INSTAGRAM} cuando salga Pro →`}
+                  </a>
+                </div>
               )}
             </div>
 
@@ -376,31 +405,149 @@ export function ModalExportacion({
               </p>
             )}
 
-            <div className="mt-auto flex flex-col gap-2 pt-2">
-              <button
-                type="button"
-                disabled={generando || !resultado}
-                onClick={() => void manejarAccionSalida(true)}
-                className="min-h-[44px] w-full rounded-lg bg-[var(--color-acento)] px-4 text-sm font-medium text-white hover:bg-[var(--color-acento-hover)] disabled:opacity-40"
+            {exportacionCompletada ? (
+              <div
+                data-testid="pantalla-cierre-compartido"
+                className="mt-auto flex flex-col gap-2.5 rounded-xl border border-[var(--color-borde)] bg-[var(--color-superficie-alt)] p-3.5"
               >
-                {generando
-                  ? 'Preparando…'
-                  : puedeCompartir
-                    ? 'Guardar en Fotos / Compartir'
-                    : 'Descargar fondo de pantalla'}
-              </button>
-
-              {puedeCompartir && (
+                <p className="font-[family-name:var(--font-serif-editorial)] text-base text-[var(--color-tinta)]">
+                  ¡Listo! Súbelo a Stories y etiquétanos
+                </p>
+                <p className="text-xs leading-relaxed text-[var(--color-tinta-suave)]">
+                  Etiqueta a{' '}
+                  <strong className="text-[var(--color-tinta)]">{HANDLE_INSTAGRAM}</strong> para
+                  compartir tu tablero {obtenerAnioObjetivo()}.
+                </p>
+                <p className="rounded-md border border-[var(--color-borde)] bg-[var(--color-superficie)] p-2 font-[family-name:var(--font-mono-editorial)] text-[11px] text-[var(--color-tinta)]">
+                  Mi vision board {obtenerAnioObjetivo()} hecho con {HANDLE_INSTAGRAM} #visionboard
+                  {obtenerAnioObjetivo()} #visionboard #metas{obtenerAnioObjetivo()}
+                </p>
+                <div className="grid grid-cols-2 gap-1.5">
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      const anio = obtenerAnioObjetivo();
+                      const texto = `Mi vision board ${anio} hecho con ${HANDLE_INSTAGRAM} #visionboard${anio} #visionboard #metas${anio}`;
+                      try {
+                        await navigator.clipboard.writeText(texto);
+                        setCopiado('hashtags');
+                        registrarEvento({
+                          tipo: 'compartido_copiado',
+                          objetivo: 'hashtags',
+                          ...(utm ? { utm } : {}),
+                        });
+                        setAnuncioModal('Texto y hashtags copiados.');
+                      } catch {
+                        setAnuncioModal('No se pudo copiar automáticamente.');
+                      }
+                    }}
+                    className="min-h-[38px] rounded-md bg-[var(--color-acento)] px-2.5 text-xs font-medium text-white hover:bg-[var(--color-acento-hover)]"
+                  >
+                    {copiado === 'hashtags' ? '✓ Copiado' : 'Copiar texto'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      const url =
+                        typeof window !== 'undefined'
+                          ? `${window.location.origin}/?utm_source=compartido`
+                          : '';
+                      try {
+                        await navigator.clipboard.writeText(url);
+                        setCopiado('enlace');
+                        registrarEvento({
+                          tipo: 'compartido_copiado',
+                          objetivo: 'enlace',
+                          ...(utm ? { utm } : {}),
+                        });
+                        setAnuncioModal('Enlace copiado.');
+                      } catch {
+                        setAnuncioModal('No se pudo copiar el enlace.');
+                      }
+                    }}
+                    className="min-h-[38px] rounded-md border border-[var(--color-borde)] bg-[var(--color-superficie)] px-2.5 text-xs font-medium text-[var(--color-tinta)]"
+                  >
+                    {copiado === 'enlace' ? '✓ Enlace copiado' : 'Copiar enlace'}
+                  </button>
+                </div>
+                <div className="flex items-center justify-between gap-2 pt-1">
+                  {onNuevoTablero && (
+                    <button
+                      type="button"
+                      onClick={onNuevoTablero}
+                      className="text-xs font-medium text-[var(--color-acento)] underline"
+                    >
+                      Haz otro tablero
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => setExportacionCompletada(false)}
+                    className="text-xs text-[var(--color-tinta-suave)] underline"
+                  >
+                    Exportar otro tamaño
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <div className="mt-auto flex flex-col gap-2 pt-2">
                 <button
                   type="button"
                   disabled={generando || !resultado}
-                  onClick={() => void manejarAccionSalida(false)}
-                  className="min-h-[38px] w-full rounded-lg border border-[var(--color-borde)] bg-[var(--color-fondo)] px-3 text-xs font-medium disabled:opacity-40"
+                  onClick={() => void manejarAccionSalida(true)}
+                  className="min-h-[44px] w-full rounded-lg bg-[var(--color-acento)] px-4 text-sm font-medium text-white hover:bg-[var(--color-acento-hover)] disabled:opacity-40"
                 >
-                  Descargar archivo directamente
+                  {generando
+                    ? 'Preparando…'
+                    : puedeCompartir
+                      ? 'Guardar en Fotos / Compartir'
+                      : formatoActivo.esPantallaBloqueo
+                        ? 'Descargar fondo de pantalla'
+                        : formatoActivo.id === 'movil-generico'
+                          ? 'Descargar para Stories'
+                          : 'Descargar imagen'}
                 </button>
-              )}
-            </div>
+
+                <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
+                  {puedeCompartir && (
+                    <button
+                      type="button"
+                      disabled={generando || !resultado}
+                      onClick={() => void manejarAccionSalida(false)}
+                      className="min-h-[38px] w-full rounded-lg border border-[var(--color-borde)] bg-[var(--color-fondo)] px-3 text-xs font-medium disabled:opacity-40"
+                    >
+                      Descargar archivo
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      const url =
+                        typeof window !== 'undefined'
+                          ? `${window.location.origin}/?utm_source=compartido`
+                          : '';
+                      try {
+                        await navigator.clipboard.writeText(url);
+                        setCopiado('enlace');
+                        registrarEvento({
+                          tipo: 'compartido_copiado',
+                          objetivo: 'enlace',
+                          ...(utm ? { utm } : {}),
+                        });
+                        setAnuncioModal('Enlace copiado.');
+                      } catch {
+                        setAnuncioModal('No se pudo copiar el enlace.');
+                      }
+                    }}
+                    className={`min-h-[38px] w-full rounded-lg border border-[var(--color-borde)] bg-[var(--color-fondo)] px-3 text-xs font-medium ${
+                      puedeCompartir ? '' : 'sm:col-span-2'
+                    }`}
+                  >
+                    {copiado === 'enlace' ? '✓ Enlace copiado' : 'Copiar enlace'}
+                  </button>
+                </div>
+              </div>
+            )}
           </div>
         </div>
       </div>

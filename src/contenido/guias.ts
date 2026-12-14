@@ -183,7 +183,7 @@ export const GUIAS: readonly GuiaContenido[] = [
         lista: [
           'iPhone (1170 × 2532): proporción exacta de pantalla completa moderna.',
           'Android habitual (1080 × 2400): ideal para la mayoría de pantallas alargadas 20:9.',
-          'Móvil genérico (1080 × 1920): formato 9:16 clásico para modelos más compactos.',
+          'Stories / Reel 9:16 (1080 × 1920): formato 9:16 completo ideal para compartir en Instagram Stories o usar en pantallas clásicas.',
         ],
       },
       {

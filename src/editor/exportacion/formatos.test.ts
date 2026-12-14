@@ -25,11 +25,13 @@ describe('formatos de exportación', () => {
     });
   });
 
-  it('marca pantalla de bloqueo solo en los formatos de móvil y PDF solo en póster A3', () => {
+  it('marca pantalla de bloqueo en iPhone y Android, Stories 9:16 sin reloj y PDF solo en póster A3', () => {
     const pantallaBloqueo = FORMATOS_EXPORTACION.filter((f) => f.esPantallaBloqueo).map(
       (f) => f.id,
     );
-    expect(pantallaBloqueo).toEqual(['movil-iphone', 'movil-android', 'movil-generico']);
+    expect(pantallaBloqueo).toEqual(['movil-iphone', 'movil-android']);
+    expect(obtenerFormatoPorId('movil-generico')?.nombre).toBe('Stories / Reel 9:16');
+    expect(obtenerFormatoPorId('movil-generico')?.esPantallaBloqueo).toBe(false);
 
     const formatosPdf = FORMATOS_EXPORTACION.filter((f) => f.salida === 'pdf').map((f) => f.id);
     expect(formatosPdf).toEqual(['poster-a3']);

@@ -274,40 +274,63 @@ describe('estadoEditor (reducer puro e historial)', () => {
     expect(reiniciado.seleccionId).toBeNull();
   });
 
-  it('valida parámetros de URL contra listas cerradas y nunca pisa un tablero con piezas', () => {
+  it('valida parámetros de URL (?tema=, ?plantilla=, ?area=), precarga ejemplo y nunca pisa un tablero con piezas', () => {
     expect(parsearParametrosUrlEditor('?plantilla=nocturno-oled&area=dinero')).toEqual({
       plantillaId: 'nocturno-oled',
       area: 'dinero',
+      temaSlug: undefined,
     });
-    // Rechaza plantillas borrador o áreas desconocidas
-    expect(parsearParametrosUrlEditor('?plantilla=costa-serena&area=inventada')).toEqual({
+    expect(parsearParametrosUrlEditor('?tema=viajes')).toEqual({
+      plantillaId: 'polaroid-diario',
+      area: 'viajes',
+      temaSlug: 'viajes',
+    });
+    // Rechaza plantillas borrador, temas o áreas desconocidas
+    expect(
+      parsearParametrosUrlEditor('?tema=inexistente&plantilla=costa-serena&area=inventada'),
+    ).toEqual({
       plantillaId: undefined,
       area: undefined,
+      temaSlug: undefined,
     });
 
-    // 1) Tablero guardado con piezas: nunca se sobrescribe al abrir con ?plantilla=
+    // 1) Tablero guardado con piezas: nunca se sobrescribe al abrir con ?plantilla= o ?tema=
     const guardadoConPiezas = {
       ...crearEstadoInicial({ plantillaId: 'editorial-papel' }).presente,
       piezas: [crearPiezaTextoPrueba('p1', 'Mi meta guardada')],
     };
-    const resConPiezas = resolverEstadoInicialConUrl(guardadoConPiezas, 'nocturno-oled');
+    const resConPiezas = resolverEstadoInicialConUrl(guardadoConPiezas, {
+      plantillaId: 'nocturno-oled',
+      area: 'dinero',
+      temaSlug: 'dinero',
+    });
     expect(resConPiezas.estado.presente.plantillaId).toBe('editorial-papel');
     expect(resConPiezas.estado.presente.piezas).toHaveLength(1);
     expect(resConPiezas.conservoGuardadoConPiezas).toBe(true);
 
-    // 2) Tablero guardado vacío: aplica la plantilla de URL pero conserva el formato elegido
+    // 2) Tablero guardado vacío: aplica la plantilla de URL, precarga ejemplo y conserva el formato elegido
     const guardadoVacioEscritorio = crearEstadoInicial({
       plantillaId: 'editorial-papel',
       formatoId: 'escritorio',
     }).presente;
-    const resVacio = resolverEstadoInicialConUrl(guardadoVacioEscritorio, 'polaroid-diario');
+    const resVacio = resolverEstadoInicialConUrl(guardadoVacioEscritorio, {
+      plantillaId: 'polaroid-diario',
+      area: 'viajes',
+      temaSlug: 'viajes',
+    });
     expect(resVacio.estado.presente.plantillaId).toBe('polaroid-diario');
     expect(resVacio.estado.presente.formatoId).toBe('escritorio');
+    expect(resVacio.estado.presente.piezas.length).toBeGreaterThanOrEqual(5);
     expect(resVacio.conservoGuardadoConPiezas).toBe(false);
 
-    // 3) Sin tablero guardado: aplica plantilla de URL válida
-    const resSinGuardado = resolverEstadoInicialConUrl(null, 'nocturno-oled');
+    // 3) Sin tablero guardado: precarga un tablero de ejemplo editable (nunca vacío)
+    const resSinGuardado = resolverEstadoInicialConUrl(null, {
+      plantillaId: 'nocturno-oled',
+      area: 'dinero',
+      temaSlug: 'dinero',
+    });
     expect(resSinGuardado.estado.presente.plantillaId).toBe('nocturno-oled');
+    expect(resSinGuardado.estado.presente.piezas.length).toBeGreaterThanOrEqual(5);
     expect(resSinGuardado.conservoGuardadoConPiezas).toBe(false);
   });
 });

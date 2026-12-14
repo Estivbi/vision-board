@@ -21,3 +21,4 @@ Registro de fuentes tipográficas, iconos e imágenes incluidas en el proyecto. 
 | Foto sintética sendero bosque al amanecer | `fixtures/muestra/salud.jpg` | Sintética generada para pruebas internas del proyecto | Generada localmente para Stibios | No | 2026-12-01 |
 | Foto sintética rincón de hogar | `fixtures/muestra/hogar.jpg` | Sintética generada para pruebas internas del proyecto | Generada localmente para Stibios | No | 2026-12-01 |
 | Foto sintética libros y flores secas | `fixtures/muestra/lectura.jpg` | Sintética generada para pruebas internas del proyecto | Generada localmente para Stibios | No | 2026-12-01 |
+| Pack ligero para editor precargado (5 fotos) | `public/muestra/{viaje,enfoque,salud,hogar,lectura}.jpg` | Derivadas redimensionadas a 560 px de `fixtures/muestra/` | Generadas localmente para Stibios | No | 2026-12-14 |

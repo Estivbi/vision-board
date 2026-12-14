@@ -1,0 +1,194 @@
+---
+import { Image } from 'astro:assets';
+import { DOMINIO_MARCA_AGUA, obtenerAnioObjetivo } from '../editor/exportacion/constantes';
+import enfoqueImg from '../../fixtures/muestra/enfoque.jpg';
+import hogarImg from '../../fixtures/muestra/hogar.jpg';
+import lecturaImg from '../../fixtures/muestra/lectura.jpg';
+import saludImg from '../../fixtures/muestra/salud.jpg';
+import viajeImg from '../../fixtures/muestra/viaje.jpg';
+
+/**
+ * Componente puramente estático (0 KB de JS) que renderiza un vision board completo
+ * y realista con zona del reloj despejada, 4 fotos locales optimizadas por Astro,
+ * tarjeta de intención y firma `stibios · @caroldev3`.
+ */
+interface Props {
+  plantillaId: 'editorial-papel' | 'polaroid-diario' | 'nocturno-oled';
+  tema?: string;
+  cita?: string;
+  etiqueta?: string;
+  variante?: 'hero' | 'plantilla' | 'tarjeta';
+}
+
+const {
+  plantillaId,
+  tema = '2027',
+  cita = 'Menos prisa, más foco en lo que suma.',
+  etiqueta,
+  variante = 'plantilla',
+} = Astro.props;
+
+const anio = obtenerAnioObjetivo();
+const etiquetaFinal = etiqueta ?? `${anio}`;
+
+const FOTOS = {
+  viaje: { src: viajeImg, alt: 'Costa mediterránea al atardecer' },
+  hogar: { src: hogarImg, alt: 'Salón luminoso y ordenado' },
+  salud: { src: saludImg, alt: 'Sendero de bosque al amanecer' },
+  lectura: { src: lecturaImg, alt: 'Libros y flores secas' },
+  enfoque: { src: enfoqueImg, alt: 'Escritorio luminoso para trabajar' },
+} as const;
+
+type ClaveFoto = keyof typeof FOTOS;
+
+const ORDEN_POR_TEMA: Record<string, readonly [ClaveFoto, ClaveFoto, ClaveFoto, ClaveFoto]> = {
+  '2027': ['viaje', 'hogar', 'lectura', 'salud'],
+  viajes: ['viaje', 'salud', 'lectura', 'hogar'],
+  dinero: ['enfoque', 'hogar', 'viaje', 'lectura'],
+  salud: ['salud', 'hogar', 'viaje', 'lectura'],
+  pareja: ['viaje', 'hogar', 'salud', 'lectura'],
+  'nuevo-hogar': ['hogar', 'lectura', 'salud', 'viaje'],
+  estudios: ['lectura', 'enfoque', 'hogar', 'salud'],
+  carrera: ['enfoque', 'lectura', 'viaje', 'hogar'],
+};
+
+const claves = ORDEN_POR_TEMA[tema] ?? ORDEN_POR_TEMA['2027']!;
+const [f1, f2, f3, f4] = claves.map((c) => FOTOS[c]) as [
+  (typeof FOTOS)[ClaveFoto],
+  (typeof FOTOS)[ClaveFoto],
+  (typeof FOTOS)[ClaveFoto],
+  (typeof FOTOS)[ClaveFoto],
+];
+
+const esOscuro = plantillaId === 'nocturno-oled';
+const esPolaroid = plantillaId === 'polaroid-diario';
+const esHero = variante === 'hero';
+const esTarjeta = variante === 'tarjeta';
+
+const clasesFondo = esOscuro
+  ? 'border-[#2F2B27] bg-[#131211] text-[#F4EFE6]'
+  : esPolaroid
+    ? 'border-[#D8CFC0] bg-[#EAE3D7] text-[#26211C]'
+    : 'border-[#DDD4C6] bg-[#F5F0E8] text-[#1F1C18]';
+
+const claseTextoSuave = esOscuro
+  ? 'text-[#A89F92]'
+  : esPolaroid
+    ? 'text-[#635A50]'
+    : 'text-[#6B6258]';
+
+const claseTarjetaCita = esOscuro
+  ? 'rounded-md border border-[#2F2B27] bg-[#1E1C1A] text-[#F4EFE6]'
+  : esPolaroid
+    ? 'rounded-[2px] border border-[#D8CFC0] bg-[#FFFDF9] text-[#26211C] shadow-xs'
+    : 'rounded-[2px] border-t-2 border-[#B85D3B] bg-[#FFFDF9] text-[#1F1C18]';
+
+const claseFoto = esOscuro
+  ? 'rounded-md object-cover brightness-90'
+  : esPolaroid
+    ? 'object-cover'
+    : 'rounded-[2px] object-cover';
+
+const anchoMiniatura = esTarjeta ? [160, 280] : [220, 380];
+const sizesAttr = esTarjeta ? '(max-width: 640px) 42vw, 130px' : '(max-width: 768px) 42vw, 170px';
+---
+
+<div
+  class={`relative flex flex-col justify-between overflow-hidden border ${clasesFondo} ${
+    esHero
+      ? 'aspect-[9/16] rounded-[28px] border-[6px] border-[#1E1B18] p-3 shadow-lg'
+      : esTarjeta
+        ? 'aspect-[4/5] rounded-lg p-2.5'
+        : 'aspect-[9/15] rounded-xl p-3'
+  }`}
+>
+  <!-- Franja superior despejada para el reloj -->
+  <div class={`${esTarjeta ? 'pt-0.5 pb-1.5' : 'pt-1 pb-2.5'} text-center`} aria-hidden="true">
+    {!esTarjeta && <p class={`text-[8px] ${claseTextoSuave}`}>Martes, 12 de enero</p>}
+    <p
+      class={`font-[family-name:var(--font-serif-editorial)] leading-none ${
+        esTarjeta ? 'text-lg' : 'text-2xl'
+      }`}
+    >
+      09:41
+    </p>
+  </div>
+
+  <!-- Composición editorial completa: 4 fotos + tarjeta de intención -->
+  <div class={`grid flex-1 grid-cols-2 ${esPolaroid ? 'gap-2' : 'gap-1.5'}`}>
+    <div class={`flex flex-col ${esPolaroid ? 'gap-2' : 'gap-1.5'}`}>
+      <div class={esPolaroid ? '-rotate-2 bg-[#FFFDF9] p-1 pb-2.5 shadow-xs' : 'flex-1'}>
+        <Image
+          src={f1.src}
+          alt={f1.alt}
+          widths={anchoMiniatura}
+          sizes={sizesAttr}
+          loading={esHero ? 'eager' : 'lazy'}
+          class={`w-full ${esTarjeta ? 'aspect-square' : 'aspect-[4/5]'} ${claseFoto}`}
+        />
+      </div>
+      <div class={esPolaroid ? 'rotate-1 bg-[#FFFDF9] p-1 pb-2.5 shadow-xs' : 'flex-1'}>
+        <Image
+          src={f3.src}
+          alt={f3.alt}
+          widths={anchoMiniatura}
+          sizes={sizesAttr}
+          loading="lazy"
+          class={`w-full ${esTarjeta ? 'aspect-[4/3]' : 'aspect-square'} ${claseFoto}`}
+        />
+      </div>
+    </div>
+
+    <div class={`flex flex-col ${esPolaroid ? 'gap-2' : 'gap-1.5'}`}>
+      <div class={esPolaroid ? 'rotate-2 bg-[#FFFDF9] p-1 pb-2.5 shadow-xs' : ''}>
+        <Image
+          src={f2.src}
+          alt={f2.alt}
+          widths={anchoMiniatura}
+          sizes={sizesAttr}
+          loading={esHero ? 'eager' : 'lazy'}
+          class={`w-full ${esTarjeta ? 'aspect-[4/3]' : 'aspect-[4/3]'} ${claseFoto}`}
+        />
+      </div>
+      <div
+        class={`${claseTarjetaCita} ${esTarjeta ? 'p-1.5' : 'p-2'} flex flex-col justify-center`}
+        aria-hidden="true"
+      >
+        <p
+          class={`font-[family-name:var(--font-mono-editorial)] text-[7px] tracking-wider uppercase ${
+            esOscuro ? 'text-[#C8A96A]' : esPolaroid ? 'text-[#5E715C]' : 'text-[#B85D3B]'
+          }`}
+        >
+          {etiquetaFinal}
+        </p>
+        <p
+          class={`mt-0.5 font-[family-name:var(--font-serif-editorial)] leading-snug ${
+            esTarjeta ? 'line-clamp-2 text-[9px]' : 'text-[10px]'
+          }`}
+        >
+          {cita}
+        </p>
+      </div>
+      {!esTarjeta && (
+        <div class={esPolaroid ? '-rotate-1 bg-[#FFFDF9] p-1 pb-2.5 shadow-xs' : 'flex-1'}>
+          <Image
+            src={f4.src}
+            alt={f4.alt}
+            widths={anchoMiniatura}
+            sizes={sizesAttr}
+            loading="lazy"
+            class={`w-full aspect-[4/3] ${claseFoto}`}
+          />
+        </div>
+      )}
+    </div>
+  </div>
+
+  <!-- Firma inferior discreta dentro de zona segura -->
+  <p
+    aria-hidden="true"
+    class={`mt-1.5 text-center font-[family-name:var(--font-mono-editorial)] text-[7px] tracking-[0.14em] opacity-60 ${claseTextoSuave}`}
+  >
+    {DOMINIO_MARCA_AGUA}
+  </p>
+</div>

@@ -153,11 +153,11 @@ Este documento recoge las decisiones técnicas relevantes del proyecto: el conte
 
 ---
 
-## ADR-012 · Marca de agua temporal con `@caroldev3` (sin dominios ajenos)
+## ADR-012 · Marca de agua temporal con `stibios · @caroldev3` (sin dominios ajenos)
 
 - **Estado:** Aceptada por decisión explícita de Carol (plan de acción P0.1)
 - **Contexto:** `producto.md` preveía incluir `<dominio>/m` en la firma inferior de cada exportación, pero el dominio provisional `visionboard.app` no pertenece al proyecto (está en venta) y no debe aparecer en ninguna imagen compartida.
-- **Decisión:** Fijar `DOMINIO_MARCA_AGUA = HANDLE_INSTAGRAM` (`@caroldev3`) y `RUTA_CORTA_MARCA_AGUA = ''` en `src/editor/exportacion/constantes.ts` como desviación temporal documentada hasta registrar un dominio propio. Se mantiene la página `/m` lista (y con `noindex`) para activarla en cuanto exista dominio definitivo, momento en que bastará actualizar ambas constantes.
+- **Decisión:** Fijar `DOMINIO_MARCA_AGUA = 'stibios · @caroldev3'` y `RUTA_CORTA_MARCA_AGUA = ''` en `src/editor/exportacion/constantes.ts` como desviación temporal documentada hasta registrar un dominio propio. Se mantiene la página `/m` lista (y con `noindex`) para activarla en cuanto exista dominio definitivo, momento en que bastará actualizar ambas constantes.
 - **Consecuencias:**
   - Ninguna exportación ni página pública muestra dominios ajenos que no controlemos.
   - Atribución directa al perfil `@caroldev3` en tráfico de Instagram/Stories mientras se elige dominio propio.
