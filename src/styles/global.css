@@ -1,0 +1,41 @@
+@import 'tailwindcss';
+
+/* Tokens definidos en DESIGN.md (Hito 0b): ninguna vista inventa colores fuera de aquí. */
+@theme {
+  --color-fondo: #faf8f5;
+  --color-superficie: #ffffff;
+  --color-superficie-alt: #f2ede4;
+  --color-borde: #e4ddd2;
+  --color-tinta: #1e1b18;
+  --color-tinta-suave: #625a51;
+  --color-acento: #a84a2e;
+  --color-acento-hover: #8f3d25;
+
+  --font-serif-editorial: 'Iowan Old Style', 'Palatino Linotype', 'Book Antiqua', Georgia, serif;
+  --font-sans-editorial:
+    ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Helvetica Neue', sans-serif;
+  --font-mono-editorial: ui-monospace, 'SFMono-Regular', Menlo, monospace;
+}
+
+body {
+  background-color: var(--color-fondo);
+  color: var(--color-tinta);
+  font-family: var(--font-sans-editorial);
+  -webkit-font-smoothing: antialiased;
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-tinta);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

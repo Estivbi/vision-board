@@ -1,0 +1,39 @@
+---
+// Ruta corta para visitas que llegan desde tableros compartidos o marca de agua.
+// 0 KB de JS ejecutable y `noindex` para no competir con la portada principal.
+import BaseLayout from '../layouts/BaseLayout.astro';
+---
+
+<BaseLayout
+  title="Crea tu propio vision board gratis · Stibios"
+  description="¿Has visto un vision board creado aquí? Diseña el tuyo gratis en minutos, sin registro y con tus fotos siempre en tu dispositivo."
+  canonicalPath="/m"
+  noindex={true}
+>
+  <main id="contenido-principal" class="mx-auto max-w-2xl px-5 pt-14 pb-12 text-center sm:px-6">
+    <p class="font-[family-name:var(--font-mono-editorial)] text-xs tracking-[0.14em] text-[var(--color-acento)] uppercase">
+      Gratis · Sin registro · 100 % privado
+    </p>
+    <h1 class="mt-3 font-[family-name:var(--font-serif-editorial)] text-3xl leading-tight font-normal sm:text-4xl">
+      Crea tu propio vision board para el móvil
+    </h1>
+    <p class="mt-4 text-base leading-relaxed text-[var(--color-tinta-suave)]">
+      Añade tus fotos y frases, elige una plantilla pensada para la pantalla de bloqueo y descárgalo
+      en segundos. Tus fotos nunca salen de tu dispositivo.
+    </p>
+    <div class="mt-8 flex flex-wrap items-center justify-center gap-4">
+      <a
+        href="/crear?utm_source=marca_agua"
+        class="inline-flex items-center justify-center rounded-md bg-[var(--color-acento)] px-6 py-3.5 text-base font-medium text-white transition-colors hover:bg-[var(--color-acento-hover)]"
+      >
+        Crea tu tablero gratis
+      </a>
+      <a
+        href="/"
+        class="text-sm font-medium text-[var(--color-tinta)] underline decoration-[var(--color-borde)] underline-offset-4 hover:decoration-[var(--color-tinta)]"
+      >
+        Ver ejemplos y plantillas
+      </a>
+    </div>
+  </main>
+</BaseLayout>
