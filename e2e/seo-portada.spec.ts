@@ -39,9 +39,9 @@ test.describe('Portada editorial, páginas temáticas y SEO técnico', () => {
     await page.getByRole('link', { name: 'Abrir editor con esta plantilla' }).click();
     await expect(page).toHaveURL(/\/crear\?tema=dinero$/);
 
-    // En escritorio, comprobar que el tablero abre precargado (5 piezas), el área precarga "dinero"
-    // y la plantilla Nocturno OLED está seleccionada en Estilo.
-    await expect(page.getByRole('button', { name: /Capas \(5\)/i }).first()).toBeVisible();
+    // En escritorio, comprobar que el tablero abre precargado (7 piezas: 4 fotos + 3 textos),
+    // el área precarga "dinero" y la plantilla Nocturno OLED está seleccionada en Estilo.
+    await expect(page.getByRole('button', { name: /Capas \(7\)/i }).first()).toBeVisible();
     await expect(page.locator('#selector-area')).toHaveValue('dinero');
     await page.getByRole('button', { name: 'Estilo', exact: true }).first().click();
     await expect(page.getByRole('button', { name: /Nocturno OLED/i }).first()).toHaveAttribute(
@@ -97,7 +97,7 @@ test.describe('Portada editorial, páginas temáticas y SEO técnico', () => {
 
     // Enlace profundo directo a /crear?tema=viajes
     await page.goto('/crear?tema=viajes');
-    await expect(page.getByRole('button', { name: /Capas \(5\)/i }).first()).toBeVisible();
+    await expect(page.getByRole('button', { name: /Capas \(7\)/i }).first()).toBeVisible();
 
     // Abrir Exportar, seleccionar Stories / Reel 9:16 y descargar
     await page.getByRole('button', { name: 'Exportar' }).click();
