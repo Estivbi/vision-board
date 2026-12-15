@@ -64,19 +64,19 @@ test('flujo completo: subir foto, persistencia tras recarga, exportar sin EXIF y
   // 1. Subir foto sintética desde fixtures/ y añadir una frase sugerida
   const inputFoto = page.locator('input[type="file"][accept*="image/jpeg"]');
   await inputFoto.setInputFiles('fixtures/muestra/viaje.jpg');
-  // El editor abre precargado con 5 piezas de ejemplo; al subir 1 foto pasa a 6
-  await expect(page.getByRole('button', { name: /Capas \(6\)/ }).first()).toBeVisible();
+  // El editor abre precargado con 7 piezas de ejemplo (4 fotos + 3 textos); al subir 1 foto pasa a 8
+  await expect(page.getByRole('button', { name: /Capas \(8\)/ }).first()).toBeVisible();
 
   await page
     .getByRole('button', { name: /\+ Conocer la costa en otoño sin prisas/ })
     .first()
     .click();
-  await expect(page.getByRole('button', { name: /Capas \(7\)/ }).first()).toBeVisible();
+  await expect(page.getByRole('button', { name: /Capas \(9\)/ }).first()).toBeVisible();
 
   // Esperamos el debounce de autoguardado (400 ms) y recargamos la página
   await page.waitForTimeout(600);
   await page.reload();
-  await expect(page.getByRole('button', { name: /Capas \(7\)/ }).first()).toBeVisible();
+  await expect(page.getByRole('button', { name: /Capas \(9\)/ }).first()).toBeVisible();
 
   // 2. Abrir modal de exportación y descargar PNG y JPG verificando dimensiones y ausencia de EXIF
   await page.getByRole('button', { name: 'Exportar' }).click();

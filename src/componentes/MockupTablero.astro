@@ -1,64 +1,129 @@
 ---
 import { Image } from 'astro:assets';
 import { DOMINIO_MARCA_AGUA, obtenerAnioObjetivo } from '../editor/exportacion/constantes';
+import carreraProyectoImg from '../../fixtures/muestra/carrera-proyecto.jpg';
+import dineroAhorroImg from '../../fixtures/muestra/dinero-ahorro.jpg';
 import enfoqueImg from '../../fixtures/muestra/enfoque.jpg';
+import estudiosApuntesImg from '../../fixtures/muestra/estudios-apuntes.jpg';
+import hogarMaterialesImg from '../../fixtures/muestra/hogar-materiales.jpg';
 import hogarImg from '../../fixtures/muestra/hogar.jpg';
 import lecturaImg from '../../fixtures/muestra/lectura.jpg';
+import parejaCenaImg from '../../fixtures/muestra/pareja-cena.jpg';
+import parejaPaseoImg from '../../fixtures/muestra/pareja-paseo.jpg';
+import saludCocinaImg from '../../fixtures/muestra/salud-cocina.jpg';
+import saludMovimientoImg from '../../fixtures/muestra/salud-movimiento.jpg';
 import saludImg from '../../fixtures/muestra/salud.jpg';
 import viajeImg from '../../fixtures/muestra/viaje.jpg';
+import viajesMapaImg from '../../fixtures/muestra/viajes-mapa.jpg';
+import viajesMontanaImg from '../../fixtures/muestra/viajes-montana.jpg';
 
 /**
  * Componente puramente estático (0 KB de JS) que renderiza un vision board completo
- * y realista con zona del reloj despejada, 4 fotos locales optimizadas por Astro,
- * tarjeta de intención y firma `stibios · @caroldev3`.
+ * con zona del reloj despejada, 4 fotos específicas de cada temática, titular editorial,
+ * 2 tarjetas de texto/frase intercaladas y firma `stibios · @caroldev3`.
  */
 interface Props {
   plantillaId: 'editorial-papel' | 'polaroid-diario' | 'nocturno-oled';
   tema?: string;
   cita?: string;
+  subcita?: string;
   etiqueta?: string;
   variante?: 'hero' | 'plantilla' | 'tarjeta';
 }
 
-const {
-  plantillaId,
-  tema = '2027',
-  cita = 'Menos prisa, más foco en lo que suma.',
-  etiqueta,
-  variante = 'plantilla',
-} = Astro.props;
+const { plantillaId, tema = '2027', cita, subcita, etiqueta, variante = 'plantilla' } = Astro.props;
 
 const anio = obtenerAnioObjetivo();
-const etiquetaFinal = etiqueta ?? `${anio}`;
 
 const FOTOS = {
-  viaje: { src: viajeImg, alt: 'Costa mediterránea al atardecer' },
-  hogar: { src: hogarImg, alt: 'Salón luminoso y ordenado' },
-  salud: { src: saludImg, alt: 'Sendero de bosque al amanecer' },
-  lectura: { src: lecturaImg, alt: 'Libros y flores secas' },
-  enfoque: { src: enfoqueImg, alt: 'Escritorio luminoso para trabajar' },
+  viaje: viajeImg,
+  'viajes-mapa': viajesMapaImg,
+  'viajes-montana': viajesMontanaImg,
+  'dinero-ahorro': dineroAhorroImg,
+  salud: saludImg,
+  'salud-cocina': saludCocinaImg,
+  'salud-movimiento': saludMovimientoImg,
+  'pareja-cena': parejaCenaImg,
+  'pareja-paseo': parejaPaseoImg,
+  hogar: hogarImg,
+  'hogar-materiales': hogarMaterialesImg,
+  lectura: lecturaImg,
+  'estudios-apuntes': estudiosApuntesImg,
+  enfoque: enfoqueImg,
+  'carrera-proyecto': carreraProyectoImg,
 } as const;
 
 type ClaveFoto = keyof typeof FOTOS;
 
-const ORDEN_POR_TEMA: Record<string, readonly [ClaveFoto, ClaveFoto, ClaveFoto, ClaveFoto]> = {
-  '2027': ['viaje', 'hogar', 'lectura', 'salud'],
-  viajes: ['viaje', 'salud', 'lectura', 'hogar'],
-  dinero: ['enfoque', 'hogar', 'viaje', 'lectura'],
-  salud: ['salud', 'hogar', 'viaje', 'lectura'],
-  pareja: ['viaje', 'hogar', 'salud', 'lectura'],
-  'nuevo-hogar': ['hogar', 'lectura', 'salud', 'viaje'],
-  estudios: ['lectura', 'enfoque', 'hogar', 'salud'],
-  carrera: ['enfoque', 'lectura', 'viaje', 'hogar'],
+interface ConfigVisualTema {
+  readonly fotos: readonly [ClaveFoto, ClaveFoto, ClaveFoto, ClaveFoto];
+  readonly titular: string;
+  readonly cita: string;
+  readonly subcita: string;
+}
+
+const CONFIG_POR_TEMA: Record<string, ConfigVisualTema> = {
+  '2027': {
+    fotos: ['viaje', 'hogar-materiales', 'salud-cocina', 'carrera-proyecto'],
+    titular: `MI AÑO ${anio}`,
+    cita: 'Menos prisa, más foco en lo que suma.',
+    subcita: '01 · Ritmo propio · 02 · Calma',
+  },
+  viajes: {
+    fotos: ['viajes-mapa', 'viajes-montana', 'viaje', 'pareja-paseo'],
+    titular: `VIAJES ${anio}`,
+    cita: 'Conocer la costa en otoño sin prisas.',
+    subcita: 'Escapadas · Montaña · Tren',
+  },
+  dinero: {
+    fotos: ['dinero-ahorro', 'carrera-proyecto', 'hogar-materiales', 'viajes-mapa'],
+    titular: `AHORRO ${anio}`,
+    cita: 'Ahorrar una parte fija al principio de mes.',
+    subcita: 'Colchón · Orden · Calma',
+  },
+  salud: {
+    fotos: ['salud-cocina', 'salud-movimiento', 'salud', 'hogar'],
+    titular: `HÁBITOS ${anio}`,
+    cita: 'Mover el cuerpo tres mañanas por semana.',
+    subcita: 'Cocina casera · Descanso',
+  },
+  pareja: {
+    fotos: ['pareja-cena', 'pareja-paseo', 'viaje', 'hogar'],
+    titular: `TIEMPO JUNTOS`,
+    cita: 'Una cena sin móviles cada semana.',
+    subcita: 'Planes · Escapadas · Rituales',
+  },
+  'nuevo-hogar': {
+    fotos: ['hogar-materiales', 'hogar', 'salud-cocina', 'pareja-cena'],
+    titular: `NUEVO HOGAR`,
+    cita: 'Un salón con luz natural y orden.',
+    subcita: 'Madera · Lino · Luz',
+  },
+  estudios: {
+    fotos: ['estudios-apuntes', 'lectura', 'carrera-proyecto', 'enfoque'],
+    titular: `ESTUDIOS ${anio}`,
+    cita: 'Dedicar treinta minutos al día a practicar.',
+    subcita: '12 libros · Notas a mano',
+  },
+  carrera: {
+    fotos: ['carrera-proyecto', 'enfoque', 'dinero-ahorro', 'estudios-apuntes'],
+    titular: `CARRERA ${anio}`,
+    cita: 'Terminar y publicar mi proyecto personal.',
+    subcita: 'Foco · Bloques profundos',
+  },
 };
 
-const claves = ORDEN_POR_TEMA[tema] ?? ORDEN_POR_TEMA['2027']!;
-const [f1, f2, f3, f4] = claves.map((c) => FOTOS[c]) as [
+const config = CONFIG_POR_TEMA[tema] ?? CONFIG_POR_TEMA['2027']!;
+const [f1, f2, f3, f4] = config.fotos.map((c) => FOTOS[c]) as [
   (typeof FOTOS)[ClaveFoto],
   (typeof FOTOS)[ClaveFoto],
   (typeof FOTOS)[ClaveFoto],
   (typeof FOTOS)[ClaveFoto],
 ];
+
+const etiquetaFinal = etiqueta ?? config.titular;
+const citaFinal = cita ?? config.cita;
+const subcitaFinal = subcita ?? config.subcita;
 
 const esOscuro = plantillaId === 'nocturno-oled';
 const esPolaroid = plantillaId === 'polaroid-diario';
@@ -77,11 +142,19 @@ const claseTextoSuave = esOscuro
     ? 'text-[#635A50]'
     : 'text-[#6B6258]';
 
+const claseBordeSuave = esOscuro
+  ? 'border-[#2F2B27]'
+  : esPolaroid
+    ? 'border-[#D8CFC0]'
+    : 'border-[#DDD4C6]';
+
 const claseTarjetaCita = esOscuro
   ? 'rounded-md border border-[#2F2B27] bg-[#1E1C1A] text-[#F4EFE6]'
   : esPolaroid
     ? 'rounded-[2px] border border-[#D8CFC0] bg-[#FFFDF9] text-[#26211C] shadow-xs'
     : 'rounded-[2px] border-t-2 border-[#B85D3B] bg-[#FFFDF9] text-[#1F1C18]';
+
+const claseAcento = esOscuro ? 'text-[#C8A96A]' : esPolaroid ? 'text-[#5E715C]' : 'text-[#B85D3B]';
 
 const claseFoto = esOscuro
   ? 'rounded-md object-cover brightness-90'
@@ -103,51 +176,84 @@ const sizesAttr = esTarjeta ? '(max-width: 640px) 42vw, 130px' : '(max-width: 76
   }`}
 >
   <!-- Franja superior despejada para el reloj -->
-  <div class={`${esTarjeta ? 'pt-0.5 pb-1.5' : 'pt-1 pb-2.5'} text-center`} aria-hidden="true">
+  <div class={`${esTarjeta ? 'pt-0.5 pb-1' : 'pt-1 pb-2'} text-center`} aria-hidden="true">
     {!esTarjeta && <p class={`text-[8px] ${claseTextoSuave}`}>Martes, 12 de enero</p>}
     <p
       class={`font-[family-name:var(--font-serif-editorial)] leading-none ${
-        esTarjeta ? 'text-lg' : 'text-2xl'
+        esTarjeta ? 'text-base' : 'text-2xl'
       }`}
     >
       09:41
     </p>
   </div>
 
-  <!-- Composición editorial completa: 4 fotos + tarjeta de intención -->
+  <!-- Titular editorial del tablero -->
+  <div
+    aria-hidden="true"
+    class={`mb-1.5 flex items-center justify-between border-b pb-1 ${claseBordeSuave}`}
+  >
+    <span
+      class={`font-[family-name:var(--font-mono-editorial)] tracking-[0.14em] uppercase ${claseAcento} ${
+        esTarjeta ? 'text-[7px]' : 'text-[8px]'
+      }`}
+    >
+      {etiquetaFinal}
+    </span>
+    <span class={`font-[family-name:var(--font-mono-editorial)] text-[7px] ${claseTextoSuave}`}>
+      {anio}
+    </span>
+  </div>
+
+  <!-- Composición editorial: 4 fotos específicas + 2 bloques de texto -->
   <div class={`grid flex-1 grid-cols-2 ${esPolaroid ? 'gap-2' : 'gap-1.5'}`}>
     <div class={`flex flex-col ${esPolaroid ? 'gap-2' : 'gap-1.5'}`}>
       <div class={esPolaroid ? '-rotate-2 bg-[#FFFDF9] p-1 pb-2.5 shadow-xs' : 'flex-1'}>
         <Image
-          src={f1.src}
+          src={f1}
           alt=""
           widths={anchoMiniatura}
           sizes={sizesAttr}
           loading={esHero ? 'eager' : 'lazy'}
-          class={`w-full ${esTarjeta ? 'aspect-square' : 'aspect-[4/5]'} ${claseFoto}`}
+          class={`w-full ${esTarjeta ? 'aspect-[4/3]' : 'aspect-[4/5]'} ${claseFoto}`}
         />
       </div>
-      <div class={esPolaroid ? 'rotate-1 bg-[#FFFDF9] p-1 pb-2.5 shadow-xs' : 'flex-1'}>
-        <Image
-          src={f3.src}
-          alt=""
-          widths={anchoMiniatura}
-          sizes={sizesAttr}
-          loading="lazy"
-          class={`w-full ${esTarjeta ? 'aspect-[4/3]' : 'aspect-square'} ${claseFoto}`}
-        />
+      <div
+        aria-hidden="true"
+        class={`rounded-[2px] border px-1.5 py-1 text-center ${claseBordeSuave} ${
+          esOscuro ? 'bg-[#1E1C1A]' : 'bg-[#FFFDF9]/85'
+        }`}
+      >
+        <p
+          class={`font-[family-name:var(--font-mono-editorial)] leading-tight ${claseTextoSuave} ${
+            esTarjeta ? 'line-clamp-1 text-[6.5px]' : 'text-[7.5px]'
+          }`}
+        >
+          {subcitaFinal}
+        </p>
       </div>
+      {!esTarjeta && (
+        <div class={esPolaroid ? 'rotate-1 bg-[#FFFDF9] p-1 pb-2.5 shadow-xs' : 'flex-1'}>
+          <Image
+            src={f3}
+            alt=""
+            widths={anchoMiniatura}
+            sizes={sizesAttr}
+            loading="lazy"
+            class={`aspect-square w-full ${claseFoto}`}
+          />
+        </div>
+      )}
     </div>
 
     <div class={`flex flex-col ${esPolaroid ? 'gap-2' : 'gap-1.5'}`}>
       <div class={esPolaroid ? 'rotate-2 bg-[#FFFDF9] p-1 pb-2.5 shadow-xs' : ''}>
         <Image
-          src={f2.src}
+          src={f2}
           alt=""
           widths={anchoMiniatura}
           sizes={sizesAttr}
           loading={esHero ? 'eager' : 'lazy'}
-          class={`w-full ${esTarjeta ? 'aspect-[4/3]' : 'aspect-[4/3]'} ${claseFoto}`}
+          class={`aspect-[4/3] w-full ${claseFoto}`}
         />
       </div>
       <div
@@ -155,29 +261,22 @@ const sizesAttr = esTarjeta ? '(max-width: 640px) 42vw, 130px' : '(max-width: 76
         aria-hidden="true"
       >
         <p
-          class={`font-[family-name:var(--font-mono-editorial)] text-[7px] tracking-wider uppercase ${
-            esOscuro ? 'text-[#C8A96A]' : esPolaroid ? 'text-[#5E715C]' : 'text-[#B85D3B]'
+          class={`font-[family-name:var(--font-serif-editorial)] leading-snug ${
+            esTarjeta ? 'line-clamp-2 text-[8.5px]' : 'text-[10px]'
           }`}
         >
-          {etiquetaFinal}
-        </p>
-        <p
-          class={`mt-0.5 font-[family-name:var(--font-serif-editorial)] leading-snug ${
-            esTarjeta ? 'line-clamp-2 text-[9px]' : 'text-[10px]'
-          }`}
-        >
-          {cita}
+          «{citaFinal}»
         </p>
       </div>
       {!esTarjeta && (
         <div class={esPolaroid ? '-rotate-1 bg-[#FFFDF9] p-1 pb-2.5 shadow-xs' : 'flex-1'}>
           <Image
-            src={f4.src}
+            src={f4}
             alt=""
             widths={anchoMiniatura}
             sizes={sizesAttr}
             loading="lazy"
-            class={`w-full aspect-[4/3] ${claseFoto}`}
+            class={`aspect-[4/3] w-full ${claseFoto}`}
           />
         </div>
       )}
