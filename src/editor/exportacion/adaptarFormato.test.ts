@@ -97,13 +97,17 @@ describe('calcularEscalaSeguraCanvas', () => {
 });
 
 describe('construirNombreArchivoExportacion', () => {
-  it('genera un nombre descriptivo con formato, dimensiones y extensión', () => {
+  it('genera un nombre descriptivo con formato, dimensiones y extensión (stories-9x16 para Stories)', () => {
     const iphone = obtenerFormatoPorId('movil-iphone')!;
+    const stories = obtenerFormatoPorId('movil-generico')!;
     expect(construirNombreArchivoExportacion(iphone, 'png')).toBe(
       'vision-board-movil-iphone-1170x2532.png',
     );
     expect(construirNombreArchivoExportacion(iphone, 'jpg')).toBe(
       'vision-board-movil-iphone-1170x2532.jpg',
+    );
+    expect(construirNombreArchivoExportacion(stories, 'png')).toBe(
+      'vision-board-stories-9x16-1080x1920.png',
     );
   });
 });

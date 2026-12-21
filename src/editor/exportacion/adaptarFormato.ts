@@ -110,5 +110,6 @@ export function construirNombreArchivoExportacion(
   formato: FormatoExportacion,
   extension: 'png' | 'jpg',
 ): string {
-  return `vision-board-${formato.id}-${formato.ancho}x${formato.alto}.${extension}`;
+  const slugArchivo = formato.id === 'movil-generico' ? 'stories-9x16' : formato.id;
+  return `vision-board-${slugArchivo}-${formato.ancho}x${formato.alto}.${extension}`;
 }
