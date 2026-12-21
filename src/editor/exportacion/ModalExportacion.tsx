@@ -3,6 +3,7 @@ import { registrarEvento, type ContextoUtm } from '../analitica/medicion';
 import type { FormatoExportacion, Paleta, Plantilla, Tablero } from '../composicion/tipos';
 import {
   HANDLE_INSTAGRAM,
+  MOSTRAR_PRO_PREVIEW,
   URL_INSTAGRAM,
   URL_LISTA_ESPERA_PRO,
   obtenerAnioObjetivo,
@@ -374,217 +375,244 @@ export function ModalExportacion({
               </div>
             </div>
 
-            <div>
-              <h3 className="text-xs font-medium tracking-wider text-[var(--color-tinta-suave)] uppercase">
-                Formatos Pro (próximamente)
-              </h3>
-              <div className="mt-1.5 flex flex-col gap-1">
-                {formatosPro.map((formato) => (
-                  <button
-                    key={formato.id}
-                    type="button"
-                    onClick={() => {
-                      registrarEvento({
-                        tipo: 'clic_pro',
-                        origen: 'formato_pro',
-                        detalle: formato.id,
-                      });
-                      setAvisoPro(
-                        `${formato.nombre} (${formato.ancho}×${formato.alto}) formará parte de la futura versión Pro sin marca de agua.`,
-                      );
-                    }}
-                    className="flex items-center justify-between rounded-md border border-dashed border-[var(--color-borde)] px-2.5 py-1.5 text-left text-xs text-[var(--color-tinta-suave)]"
-                  >
-                    <span>{formato.nombre}</span>
-                    <span className="ml-2 shrink-0 text-[10px] uppercase">Pro</span>
-                  </button>
-                ))}
-              </div>
-              {avisoPro && (
-                <div
-                  role="status"
-                  className="mt-2 rounded-md bg-[var(--color-superficie-alt)] p-2.5 text-xs text-[var(--color-tinta-suave)]"
-                >
-                  <p>{avisoPro}</p>
-                  <a
-                    href={URL_LISTA_ESPERA_PRO || URL_INSTAGRAM}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="mt-1.5 inline-block font-medium text-[var(--color-acento)] underline"
-                  >
-                    {URL_LISTA_ESPERA_PRO
-                      ? 'Apúntarme a la lista de espera Pro →'
-                      : `Avísame por ${HANDLE_INSTAGRAM} cuando salga Pro →`}
-                  </a>
+            {MOSTRAR_PRO_PREVIEW && (
+              <div>
+                <h3 className="text-xs font-medium tracking-wider text-[var(--color-tinta-suave)] uppercase">
+                  Formatos Pro (próximamente)
+                </h3>
+                <div className="mt-1.5 flex flex-col gap-1">
+                  {formatosPro.map((formato) => (
+                    <button
+                      key={formato.id}
+                      type="button"
+                      onClick={() => {
+                        registrarEvento({
+                          tipo: 'clic_pro',
+                          origen: 'formato_pro',
+                          detalle: formato.id,
+                        });
+                        setAvisoPro(
+                          `${formato.nombre} (${formato.ancho}×${formato.alto}) formará parte de la futura versión Pro sin marca de agua.`,
+                        );
+                      }}
+                      className="flex items-center justify-between rounded-md border border-dashed border-[var(--color-borde)] px-2.5 py-1.5 text-left text-xs text-[var(--color-tinta-suave)]"
+                    >
+                      <span>{formato.nombre}</span>
+                      <span className="ml-2 shrink-0 text-[10px] uppercase">Pro</span>
+                    </button>
+                  ))}
                 </div>
-              )}
-            </div>
+                {avisoPro && (
+                  <div
+                    role="status"
+                    className="mt-2 rounded-md bg-[var(--color-superficie-alt)] p-2.5 text-xs text-[var(--color-tinta-suave)]"
+                  >
+                    <p>{avisoPro}</p>
+                    <a
+                      href={URL_LISTA_ESPERA_PRO || URL_INSTAGRAM}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="mt-1.5 inline-block font-medium text-[var(--color-acento)] underline"
+                    >
+                      {URL_LISTA_ESPERA_PRO
+                        ? 'Apúntarme a la lista de espera Pro →'
+                        : `Avísame por ${HANDLE_INSTAGRAM} cuando salga Pro →`}
+                    </a>
+                  </div>
+                )}
+              </div>
+            )}
 
             {errorExport && (
               <p role="alert" className="text-xs text-[var(--color-acento)]">
                 {errorExport}
               </p>
             )}
+          </div>
+        </div>
 
-            {exportacionCompletada ? (
-              <div
-                data-testid="pantalla-cierre-compartido"
-                className="mt-auto flex flex-col gap-2.5 rounded-xl border border-[var(--color-borde)] bg-[var(--color-superficie-alt)] p-3.5"
-              >
-                {esFormatoRedes ? (
-                  <>
-                    <p className="font-[family-name:var(--font-serif-editorial)] text-base text-[var(--color-tinta)]">
-                      ¡Listo! Súbelo a Stories y etiquétanos
-                    </p>
-                    <p className="text-xs leading-relaxed text-[var(--color-tinta-suave)]">
-                      Etiqueta a{' '}
-                      <strong className="text-[var(--color-tinta)]">{HANDLE_INSTAGRAM}</strong> para
-                      compartir tu tablero {obtenerAnioObjetivo()}.
-                    </p>
-                    <p className="rounded-md border border-[var(--color-borde)] bg-[var(--color-superficie)] p-2 font-[family-name:var(--font-mono-editorial)] text-[11px] text-[var(--color-tinta)]">
-                      Mi vision board {obtenerAnioObjetivo()} hecho con {HANDLE_INSTAGRAM}{' '}
-                      #visionboard{obtenerAnioObjetivo()} #visionboard #metas
-                      {obtenerAnioObjetivo()}
-                    </p>
-                    <div className="grid grid-cols-2 gap-1.5">
+        {/* Pie fijo siempre visible sin scroll en móvil */}
+        <footer className="shrink-0 border-t border-[var(--color-borde)] bg-[var(--color-superficie)] px-4 py-3">
+          {exportacionCompletada ? (
+            <div
+              data-testid="pantalla-cierre-compartido"
+              className="flex flex-col gap-2 rounded-xl border border-[var(--color-borde)] bg-[var(--color-superficie-alt)] p-3"
+            >
+              {esFormatoRedes ? (
+                <>
+                  <p className="font-[family-name:var(--font-serif-editorial)] text-base text-[var(--color-tinta)]">
+                    ¡Listo! Súbelo a Stories y etiquétanos
+                  </p>
+                  <p className="text-xs leading-relaxed text-[var(--color-tinta-suave)]">
+                    Etiqueta a{' '}
+                    <strong className="text-[var(--color-tinta)]">{HANDLE_INSTAGRAM}</strong> para
+                    compartir tu tablero {obtenerAnioObjetivo()}.
+                  </p>
+                  <p className="rounded-md border border-[var(--color-borde)] bg-[var(--color-superficie)] p-2 font-[family-name:var(--font-mono-editorial)] text-[11px] text-[var(--color-tinta)]">
+                    Mi vision board {obtenerAnioObjetivo()} hecho con {HANDLE_INSTAGRAM}{' '}
+                    #visionboard{obtenerAnioObjetivo()} #visionboard #metas
+                    {obtenerAnioObjetivo()}
+                  </p>
+                  <div className="flex flex-wrap gap-1.5">
+                    {puedeCompartir && (
                       <button
                         type="button"
-                        onClick={async () => {
-                          const anio = obtenerAnioObjetivo();
-                          const texto = `Mi vision board ${anio} hecho con ${HANDLE_INSTAGRAM} #visionboard${anio} #visionboard #metas${anio}`;
-                          try {
-                            await navigator.clipboard.writeText(texto);
-                            setCopiado('hashtags');
-                            registrarEvento({
-                              tipo: 'compartido_copiado',
-                              objetivo: 'hashtags',
-                              ...(utm ? { utm } : {}),
-                            });
-                            setAnuncioModal('Texto y hashtags copiados.');
-                          } catch {
-                            setAnuncioModal('No se pudo copiar automáticamente.');
-                          }
-                        }}
-                        className="min-h-[38px] rounded-md bg-[var(--color-acento)] px-2.5 text-xs font-medium text-white hover:bg-[var(--color-acento-hover)]"
+                        onClick={() => void manejarAccionSalida(true)}
+                        className="min-h-[38px] flex-1 rounded-md bg-[var(--color-acento)] px-2.5 text-xs font-medium text-white hover:bg-[var(--color-acento-hover)]"
                       >
-                        {copiado === 'hashtags' ? '✓ Copiado' : 'Copiar texto'}
+                        Compartir imagen
                       </button>
-                      <button
-                        type="button"
-                        onClick={() => void copiarEnlaceWeb()}
-                        className="min-h-[38px] rounded-md border border-[var(--color-borde)] bg-[var(--color-superficie)] px-2.5 text-xs font-medium text-[var(--color-tinta)]"
-                      >
-                        {copiado === 'enlace' ? '✓ Enlace copiado' : 'Copiar enlace'}
-                      </button>
-                    </div>
-                  </>
-                ) : (
-                  <>
-                    <p className="font-[family-name:var(--font-serif-editorial)] text-base text-[var(--color-tinta)]">
-                      ¡Listo! Tu vision board ya está guardado
-                    </p>
-                    <p className="text-xs leading-relaxed text-[var(--color-tinta-suave)]">
-                      {formatoActivo.esPantallaBloqueo
-                        ? 'Al ponerlo de fondo en el móvil, pellizca ligeramente hacia dentro si el sistema intenta ampliarlo para mantener libre el reloj.'
-                        : 'Puedes compartir la herramienta o exportar también una versión para Stories 9:16.'}
-                    </p>
+                    )}
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        const anio = obtenerAnioObjetivo();
+                        const texto = `Mi vision board ${anio} hecho con ${HANDLE_INSTAGRAM} #visionboard${anio} #visionboard #metas${anio}`;
+                        try {
+                          await navigator.clipboard.writeText(texto);
+                          setCopiado('hashtags');
+                          registrarEvento({
+                            tipo: 'compartido_copiado',
+                            objetivo: 'hashtags',
+                            ...(utm ? { utm } : {}),
+                          });
+                          setAnuncioModal('Texto y hashtags copiados.');
+                        } catch {
+                          setAnuncioModal('No se pudo copiar automáticamente.');
+                        }
+                      }}
+                      className={`min-h-[38px] flex-1 rounded-md px-2.5 text-xs font-medium ${
+                        puedeCompartir
+                          ? 'border border-[var(--color-borde)] bg-[var(--color-superficie)] text-[var(--color-tinta)]'
+                          : 'bg-[var(--color-acento)] text-white hover:bg-[var(--color-acento-hover)]'
+                      }`}
+                    >
+                      {copiado === 'hashtags' ? '✓ Copiado' : 'Copiar texto'}
+                    </button>
                     <button
                       type="button"
                       onClick={() => void copiarEnlaceWeb()}
-                      className="min-h-[38px] w-full rounded-md border border-[var(--color-borde)] bg-[var(--color-superficie)] px-2.5 text-xs font-medium text-[var(--color-tinta)]"
+                      className="min-h-[38px] flex-1 rounded-md border border-[var(--color-borde)] bg-[var(--color-superficie)] px-2.5 text-xs font-medium text-[var(--color-tinta)]"
+                    >
+                      {copiado === 'enlace' ? '✓ Enlace copiado' : 'Copiar enlace'}
+                    </button>
+                  </div>
+                </>
+              ) : (
+                <>
+                  <p className="font-[family-name:var(--font-serif-editorial)] text-base text-[var(--color-tinta)]">
+                    ¡Listo! Tu vision board ya está guardado
+                  </p>
+                  <p className="text-xs leading-relaxed text-[var(--color-tinta-suave)]">
+                    {formatoActivo.esPantallaBloqueo
+                      ? 'Al ponerlo de fondo en el móvil, pellizca ligeramente hacia dentro si el sistema intenta ampliarlo para mantener libre el reloj.'
+                      : 'Puedes compartir la herramienta o exportar también una versión para Stories 9:16.'}
+                  </p>
+                  <div className="flex flex-wrap gap-1.5">
+                    {puedeCompartir && (
+                      <button
+                        type="button"
+                        onClick={() => void manejarAccionSalida(true)}
+                        className="min-h-[38px] flex-1 rounded-md bg-[var(--color-acento)] px-2.5 text-xs font-medium text-white hover:bg-[var(--color-acento-hover)]"
+                      >
+                        Compartir imagen
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => void copiarEnlaceWeb()}
+                      className="min-h-[38px] flex-1 rounded-md border border-[var(--color-borde)] bg-[var(--color-superficie)] px-2.5 text-xs font-medium text-[var(--color-tinta)]"
                     >
                       {copiado === 'enlace' ? '✓ Enlace copiado' : 'Copiar enlace de la web'}
                     </button>
-                  </>
-                )}
+                  </div>
+                </>
+              )}
 
-                <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-                  {onNuevoTablero &&
-                    (confirmandoNuevo ? (
-                      <div className="flex items-center gap-2 text-xs">
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setConfirmandoNuevo(false);
-                            onNuevoTablero();
-                          }}
-                          className="rounded bg-[var(--color-acento)] px-2 py-1 font-medium text-white"
-                        >
-                          Sí, empezar otro
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setConfirmandoNuevo(false)}
-                          className="text-[var(--color-tinta-suave)] underline"
-                        >
-                          Cancelar
-                        </button>
-                      </div>
-                    ) : (
+              <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                {onNuevoTablero &&
+                  (confirmandoNuevo ? (
+                    <div className="flex items-center gap-2 text-xs">
                       <button
                         type="button"
-                        onClick={() => setConfirmandoNuevo(true)}
-                        className="text-xs font-medium text-[var(--color-acento)] underline"
+                        onClick={() => {
+                          setConfirmandoNuevo(false);
+                          onNuevoTablero();
+                        }}
+                        className="rounded bg-[var(--color-acento)] px-2 py-1 font-medium text-white"
                       >
-                        Haz otro tablero
+                        Sí, empezar otro
                       </button>
-                    ))}
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setConfirmandoNuevo(false);
-                      setExportacionCompletada(false);
-                    }}
-                    className="text-xs text-[var(--color-tinta-suave)] underline"
-                  >
-                    Exportar otro tamaño
-                  </button>
-                </div>
-              </div>
-            ) : (
-              <div className="mt-auto flex flex-col gap-2 pt-2">
-                <button
-                  type="button"
-                  disabled={generando || !resultado}
-                  onClick={() => void manejarAccionSalida(true)}
-                  className="min-h-[44px] w-full rounded-lg bg-[var(--color-acento)] px-4 text-sm font-medium text-white hover:bg-[var(--color-acento-hover)] disabled:opacity-40"
-                >
-                  {generando
-                    ? 'Preparando…'
-                    : puedeCompartir
-                      ? 'Guardar en Fotos / Compartir'
-                      : formatoActivo.esPantallaBloqueo
-                        ? 'Descargar fondo de pantalla'
-                        : formatoActivo.id === 'movil-generico'
-                          ? 'Descargar para Stories'
-                          : 'Descargar imagen'}
-                </button>
-
-                <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
-                  {puedeCompartir && (
+                      <button
+                        type="button"
+                        onClick={() => setConfirmandoNuevo(false)}
+                        className="text-[var(--color-tinta-suave)] underline"
+                      >
+                        Cancelar
+                      </button>
+                    </div>
+                  ) : (
                     <button
                       type="button"
-                      disabled={generando || !resultado}
-                      onClick={() => void manejarAccionSalida(false)}
-                      className="min-h-[38px] w-full rounded-lg border border-[var(--color-borde)] bg-[var(--color-fondo)] px-3 text-xs font-medium disabled:opacity-40"
+                      onClick={() => setConfirmandoNuevo(true)}
+                      className="text-xs font-medium text-[var(--color-acento)] underline"
                     >
-                      Descargar archivo
+                      Haz otro tablero
                     </button>
-                  )}
+                  ))}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setConfirmandoNuevo(false);
+                    setExportacionCompletada(false);
+                  }}
+                  className="text-xs text-[var(--color-tinta-suave)] underline"
+                >
+                  Exportar otro tamaño
+                </button>
+              </div>
+            </div>
+          ) : (
+            <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+              <button
+                type="button"
+                disabled={generando || !resultado}
+                onClick={() => void manejarAccionSalida(true)}
+                className="min-h-[44px] w-full flex-1 rounded-lg bg-[var(--color-acento)] px-4 text-sm font-medium text-white hover:bg-[var(--color-acento-hover)] disabled:opacity-40"
+              >
+                {generando
+                  ? 'Preparando…'
+                  : puedeCompartir
+                    ? 'Guardar en Fotos / Compartir'
+                    : formatoActivo.esPantallaBloqueo
+                      ? 'Descargar fondo de pantalla'
+                      : formatoActivo.id === 'movil-generico'
+                        ? 'Descargar para Stories'
+                        : 'Descargar imagen'}
+              </button>
+
+              <div className="flex gap-1.5">
+                {puedeCompartir && (
                   <button
                     type="button"
-                    onClick={() => void copiarEnlaceWeb()}
-                    className={`min-h-[38px] w-full rounded-lg border border-[var(--color-borde)] bg-[var(--color-fondo)] px-3 text-xs font-medium ${
-                      puedeCompartir ? '' : 'sm:col-span-2'
-                    }`}
+                    disabled={generando || !resultado}
+                    onClick={() => void manejarAccionSalida(false)}
+                    className="min-h-[40px] flex-1 rounded-lg border border-[var(--color-borde)] bg-[var(--color-fondo)] px-3 text-xs font-medium disabled:opacity-40"
                   >
-                    {copiado === 'enlace' ? '✓ Enlace copiado' : 'Copiar enlace'}
+                    Descargar
                   </button>
-                </div>
+                )}
+                <button
+                  type="button"
+                  onClick={() => void copiarEnlaceWeb()}
+                  className="min-h-[40px] flex-1 rounded-lg border border-[var(--color-borde)] bg-[var(--color-fondo)] px-3 text-xs font-medium whitespace-nowrap"
+                >
+                  {copiado === 'enlace' ? '✓ Copiado' : 'Copiar enlace'}
+                </button>
               </div>
-            )}
-          </div>
-        </div>
+            </div>
+          )}
+        </footer>
       </div>
     </dialog>
   );

@@ -427,15 +427,35 @@ export function encontrarHuecoLibre(
     }
 
     if (mejorLibre) {
-      return { ...mejorLibre.caja, rotacion };
+      const anchoSeguro = Math.min(areaUtil.ancho, Math.max(48, Math.round(mejorLibre.caja.ancho)));
+      const altoSeguro = Math.min(areaUtil.alto, Math.max(48, Math.round(mejorLibre.caja.alto)));
+      const xSeguro = Math.max(
+        areaUtil.x,
+        Math.min(areaUtil.x + areaUtil.ancho - anchoSeguro, Math.round(mejorLibre.caja.x)),
+      );
+      const ySeguro = Math.max(
+        areaUtil.y,
+        Math.min(areaUtil.y + areaUtil.alto - altoSeguro, Math.round(mejorLibre.caja.y)),
+      );
+      return { x: xSeguro, y: ySeguro, ancho: anchoSeguro, alto: altoSeguro, rotacion };
     }
   }
 
-  const respaldo = mejorFallback?.caja ?? {
+  const respaldoBruto = mejorFallback?.caja ?? {
     x: areaUtil.x,
     y: areaUtil.y,
     ancho: Math.min(areaUtil.ancho, Math.round(tamanoConRitmo.ancho)),
     alto: Math.min(areaUtil.alto, Math.round(tamanoConRitmo.alto)),
   };
-  return { ...respaldo, rotacion };
+  const anchoSeguro = Math.min(areaUtil.ancho, Math.max(48, Math.round(respaldoBruto.ancho)));
+  const altoSeguro = Math.min(areaUtil.alto, Math.max(48, Math.round(respaldoBruto.alto)));
+  const xSeguro = Math.max(
+    areaUtil.x,
+    Math.min(areaUtil.x + areaUtil.ancho - anchoSeguro, Math.round(respaldoBruto.x)),
+  );
+  const ySeguro = Math.max(
+    areaUtil.y,
+    Math.min(areaUtil.y + areaUtil.alto - altoSeguro, Math.round(respaldoBruto.y)),
+  );
+  return { x: xSeguro, y: ySeguro, ancho: anchoSeguro, alto: altoSeguro, rotacion };
 }

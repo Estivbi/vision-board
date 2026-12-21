@@ -132,6 +132,7 @@ export function EditorApp() {
   );
 
   const inputFotoRef = useRef<HTMLInputElement | null>(null);
+  const inputReemplazarFotoRef = useRef<HTMLInputElement | null>(null);
   const inputProyectoRef = useRef<HTMLInputElement | null>(null);
   const botonExportarRef = useRef<HTMLButtonElement | null>(null);
   const botonCancelarBorradoRef = useRef<HTMLButtonElement | null>(null);
@@ -326,6 +327,39 @@ export function EditorApp() {
     },
     [areaUtil.ancho, formato, plantilla, tablero.mantenerZonaReloj, tablero.piezas],
   );
+
+  /** Sustituye la imagen de la pieza seleccionada conservando posición, tamaño y rotación. */
+  const reemplazarFotoSeleccionada = async (archivo: File | undefined) => {
+    if (!archivo || !piezaSeleccionada || piezaSeleccionada.tipo !== 'imagen') return;
+    if (piezaSeleccionada.bloqueada) return;
+    try {
+      const imagenId = crearIdUnico('img');
+      const procesada = await procesarArchivoImagenLocal(archivo, imagenId);
+      guardarImagenLocal({
+        id: procesada.id,
+        blob: procesada.blob,
+        ancho: procesada.ancho,
+        alto: procesada.alto,
+        nombreBase: procesada.nombreBase,
+      }).catch(() => {
+        setEstadoGuardado('error');
+      });
+      setUrlsImagenes((prev) => ({ ...prev, [imagenId]: procesada.objectUrl }));
+      dispatch({
+        tipo: 'ACTUALIZAR_PIEZA',
+        id: piezaSeleccionada.id,
+        cambios: {
+          imagenId,
+          textoAlternativo: procesada.nombreBase || 'Foto del tablero',
+        },
+      });
+      setPasoFotoHecho(true);
+      setMensajeError(null);
+      setAnuncio('Foto sustituida en tu tablero.');
+    } catch (err) {
+      setMensajeError(err instanceof Error ? err.message : 'No se pudo procesar la foto.');
+    }
+  };
 
   useEffect(() => {
     const manejarPaste = (e: ClipboardEvent) => {
@@ -807,6 +841,16 @@ export function EditorApp() {
     if (compacto) {
       return (
         <div className="flex flex-col gap-2 border-t border-[var(--color-borde)] bg-[var(--color-superficie)] px-3 py-2">
+          {piezaSeleccionada.tipo === 'imagen' && !piezaSeleccionada.bloqueada && (
+            <button
+              type="button"
+              onClick={() => inputReemplazarFotoRef.current?.click()}
+              className="min-h-[40px] w-full rounded-lg bg-[var(--color-acento)] px-3 text-xs font-medium text-white hover:bg-[var(--color-acento-hover)]"
+            >
+              Cambiar foto
+            </button>
+          )}
+
           {piezaSeleccionada.tipo === 'texto' && !piezaSeleccionada.bloqueada && (
             <input
               aria-label="Editar texto seleccionado"
@@ -837,6 +881,15 @@ export function EditorApp() {
           )}
 
           <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5">
+            {piezaSeleccionada.tipo === 'imagen' && !piezaSeleccionada.bloqueada && (
+              <button
+                type="button"
+                onClick={() => inputReemplazarFotoRef.current?.click()}
+                className="min-h-[36px] shrink-0 rounded-md bg-[var(--color-acento)] px-2.5 text-xs font-medium text-white hover:bg-[var(--color-acento-hover)]"
+              >
+                Cambiar foto
+              </button>
+            )}
             <button
               type="button"
               onClick={() => convertirPiezaEnMeta(piezaSeleccionada)}
@@ -941,6 +994,16 @@ export function EditorApp() {
             {piezaSeleccionada.bloqueada ? 'Desbloquear' : 'Bloquear'}
           </button>
         </div>
+
+        {piezaSeleccionada.tipo === 'imagen' && !piezaSeleccionada.bloqueada && (
+          <button
+            type="button"
+            onClick={() => inputReemplazarFotoRef.current?.click()}
+            className="min-h-[40px] w-full rounded-lg bg-[var(--color-acento)] px-3 text-xs font-medium text-white hover:bg-[var(--color-acento-hover)]"
+          >
+            Cambiar foto
+          </button>
+        )}
 
         {piezaSeleccionada.tipo === 'texto' && !piezaSeleccionada.bloqueada && (
           <div>
@@ -1127,6 +1190,19 @@ export function EditorApp() {
       }}
     >
       {/* Inputs ocultos compartidos por móvil y escritorio */}
+      <input
+        ref={inputReemplazarFotoRef}
+        type="file"
+        accept="image/jpeg,image/png,image/webp,image/avif"
+        tabIndex={-1}
+        aria-hidden="true"
+        className="hidden"
+        onChange={(e) => {
+          const archivo = e.target.files?.[0];
+          void reemplazarFotoSeleccionada(archivo);
+          e.currentTarget.value = '';
+        }}
+      />
       <input
         ref={inputFotoRef}
         type="file"
