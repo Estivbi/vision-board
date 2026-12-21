@@ -13,7 +13,8 @@ export const SITE_URL = urlCruda.replace(/\/+$/, '');
 export const NOMBRE_SITIO = 'Vision board';
 export const TITULAR_PROYECTO = 'Stibios (proyecto personal de Carol)';
 export { HANDLE_INSTAGRAM, URL_INSTAGRAM };
-export const EMAIL_CONTACTO = import.meta.env.PUBLIC_CONTACT_EMAIL ?? '';
+export const EMAIL_CONTACTO =
+  import.meta.env.PUBLIC_CONTACT_EMAIL ?? 'carolinarodriguezdev@gmail.com';
 
 /** Construye una URL absoluta normalizada sin barra final (salvo raíz `/`). */
 export function urlAbsoluta(ruta: string): string {

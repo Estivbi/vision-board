@@ -3,9 +3,8 @@
 Checklist operativo antes de publicar en producción (`main`) y llevar tráfico real desde Instagram, Pinterest o Google.
 
 ## 1. Dominio, marca de agua y variables de entorno
-- [ ] Fijar dominio definitivo y configurar `PUBLIC_SITE_URL` en Vercel (actualmente apunta al dominio propio de Vercel `https://vision-board-psi-nine.vercel.app`, nunca a dominios ajenos).
-- [ ] Verificar `DOMINIO_MARCA_AGUA` en [constantes.ts](../src/editor/exportacion/constantes.ts) (actualmente `@caroldev3`).
-- [ ] Configurar `PUBLIC_CONTACT_EMAIL` con un correo real antes del lanzamiento público (LSSI art. 10: medio de contacto directo y efectivo además de `@caroldev3`).
+- [x] Configurar `PUBLIC_CONTACT_EMAIL` con correo real (`carolinarodriguezdev@gmail.com` ya fijado como valor por defecto en `sitio.ts`).
+- [ ] Elegir y conectar dominio definitivo en Vercel; configurar `PUBLIC_SITE_URL`, `PUBLIC_WATERMARK_DOMAIN=<dominio>` y `PUBLIC_WATERMARK_PATH=/m`.
 - [ ] Al activar el enlace externo a formulario de lista de espera Pro (Tally / Notion / Google Forms), documentarlo previamente en `/privacidad`.
 - [ ] Confirmar que `sitemap.xml`, `robots.txt` y `og:image` resuelven con el dominio definitivo y sin barras finales sobrantes (`trailingSlash: 'never'`).
 
@@ -17,9 +16,9 @@ Checklist operativo antes de publicar en producción (`main`) y llevar tráfico 
 - [ ] Enlace externo a formulario de lista de espera Pro (Tally / Notion / Google Forms) para los formatos Pro.
 
 ## 3. Medición sin cookies
-- [ ] Elegir proveedor de analítica sin cookies (Plausible, Umami o Vercel Web Analytics).
-- [ ] Implementar `AdaptadorMedicion` en [medicion.ts](../src/editor/analitica/medicion.ts) y documentarlo en `/privacidad` antes de activarlo.
-- [ ] Comprobar que los UTM (`utm_source`, `utm_medium`, `utm_campaign`) llegan limpios desde bio de Instagram y Pines de Pinterest.
+- [x] Elegir proveedor de analítica sin cookies: **Vercel Web Analytics** habilitado en el proyecto de Vercel.
+- [x] Implementar `AdaptadorMedicion` en [adaptadorVercel.ts](../src/editor/analitica/adaptadorVercel.ts) (solo en `/crear`, desactivado en localhost/E2E) y documentarlo en `/privacidad` y `ADR-013`.
+- [ ] Comprobar en el panel de Vercel Analytics que llegan los eventos (`tablero_iniciado`, `tablero_exportado`, `compartido_copiado`, `clic_pro`) con los UTM de [lanzamiento-canales.md](./lanzamiento-canales.md).
 
 ## 4. Verificación técnica y legal antes de producción
 - [ ] `npm run check` (`typecheck`, `lint`, `format:check`, `vitest`, `astro build`, `verify:dist`) en verde.

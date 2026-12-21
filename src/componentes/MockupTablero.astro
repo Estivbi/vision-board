@@ -171,7 +171,7 @@ const sizesAttr = esTarjeta ? '(max-width: 640px) 42vw, 130px' : '(max-width: 76
     esHero
       ? 'aspect-[9/16] rounded-[28px] border-[6px] border-[#1E1B18] p-3 shadow-lg'
       : esTarjeta
-        ? 'aspect-[4/5] rounded-lg p-2.5'
+        ? 'aspect-[3/4] rounded-lg p-2.5 pb-2'
         : 'aspect-[9/15] rounded-xl p-3'
   }`}
 >
@@ -286,7 +286,7 @@ const sizesAttr = esTarjeta ? '(max-width: 640px) 42vw, 130px' : '(max-width: 76
   <!-- Firma inferior discreta dentro de zona segura -->
   <p
     aria-hidden="true"
-    class={`mt-1.5 text-center font-[family-name:var(--font-mono-editorial)] text-[7px] tracking-[0.14em] opacity-60 ${claseTextoSuave}`}
+    class={`mt-1.5 shrink-0 text-center font-[family-name:var(--font-mono-editorial)] text-[7px] leading-none tracking-[0.14em] opacity-60 ${claseTextoSuave}`}
   >
     {DOMINIO_MARCA_AGUA}
   </p>
