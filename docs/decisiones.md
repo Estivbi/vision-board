@@ -161,3 +161,15 @@ Este documento recoge las decisiones técnicas relevantes del proyecto: el conte
 - **Consecuencias:**
   - Ninguna exportación ni página pública muestra dominios ajenos que no controlemos.
   - Atribución directa al perfil `@caroldev3` en tráfico de Instagram/Stories mientras se elige dominio propio.
+
+---
+
+## ADR-013 · Activación de Vercel Web Analytics sin cookies solo en `/crear`
+
+- **Estado:** Aceptada con OK de Carol (Hito 8)
+- **Contexto:** Hace falta medir el embudo real del editor (inicio → exportación → compartido → interés Pro) con atribución UTM sin introducir cookies ni scripts en las páginas estáticas de SEO.
+- **Decisión:** Instalar `@vercel/analytics` (~1 KB gzip, 0 dependencias transitivas) y activarlo únicamente dentro de `EditorApp.tsx` vía `activarAnaliticaVercelSiCorresponde()`, deshabilitado en `localhost`/`127.0.0.1` para mantener el entorno local y las pruebas E2E con 0 tráfico externo. *Alternativa descartada:* inyectar el script globalmente en `BaseLayout.astro` (rompería el invariante de 0 KB JS fuera de `/crear`).
+- **Consecuencias:**
+  - Las páginas de contenido (`/`, `/vision-board/*`, `/guias/*`, `/privacidad`, `/terminos`) mantienen 0 KB de JS ejecutable.
+  - Todos los eventos se serializan mediante listas cerradas (`serializarEventoParaVercel`), garantizando que nunca salen textos ni fotos del usuario.
+  - `/privacidad` documenta explícitamente el uso de Vercel Web Analytics sin cookies.

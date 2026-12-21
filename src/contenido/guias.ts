@@ -19,6 +19,8 @@ export interface GuiaContenido {
   readonly h1: string;
   readonly resumen: string;
   readonly tiempoLecturaMin: number;
+  readonly fechaPublicacion: string;
+  readonly fechaActualizacion: string;
   readonly intro: string;
   readonly secciones: readonly SeccionGuia[];
   readonly tematicasRelacionadas: readonly string[];
@@ -35,6 +37,8 @@ export const GUIAS: readonly GuiaContenido[] = [
     h1: 'Cómo hacer un vision board paso a paso sin complicarte',
     resumen: 'De elegir 3 prioridades claras a exportar un fondo limpio para tu pantalla.',
     tiempoLecturaMin: 4,
+    fechaPublicacion: '2026-12-13',
+    fechaActualizacion: '2026-12-21',
     intro:
       'Un vision board es un collage visual donde reúnes las metas, hábitos o proyectos que quieres tener presentes durante los próximos meses. No hace falta diseñar nada complejo: con pocas imágenes bien elegidas se lee mucho mejor.',
     secciones: [
@@ -76,6 +80,8 @@ export const GUIAS: readonly GuiaContenido[] = [
     h1: 'Ideas para tu vision board organizadas por áreas de vida',
     resumen: 'Ejemplos visuales concretos para las 8 áreas principales sin caer en clichés.',
     tiempoLecturaMin: 4,
+    fechaPublicacion: '2026-12-13',
+    fechaActualizacion: '2026-12-21',
     intro:
       'Si abres el lienzo en blanco y no sabes qué imágenes elegir, dividir tus metas por áreas de vida te da una estructura inmediata. No tienes que cubrir las ocho: elige solo las dos o tres que te importan este año.',
     secciones: [
@@ -124,6 +130,8 @@ export const GUIAS: readonly GuiaContenido[] = [
     h1: 'Frases cortas y realistas para tu vision board',
     resumen: 'Textos breves centrados en hábitos y decisiones cotidianas para tus tarjetas.',
     tiempoLecturaMin: 3,
+    fechaPublicacion: '2026-12-13',
+    fechaActualizacion: '2026-12-21',
     intro:
       'Las mejores frases para un tablero de visión caben en una o dos líneas y describen una decisión concreta que depende de ti. Aquí tienes ejemplos escritos a mano para usar tal cual o adaptar a tu momento.',
     secciones: [
@@ -172,6 +180,8 @@ export const GUIAS: readonly GuiaContenido[] = [
     h1: 'Cómo poner tu vision board de fondo en iPhone y Android',
     resumen: 'Tamaños recomendados, zona segura del reloj y pasos para guardarlo sin recortes.',
     tiempoLecturaMin: 3,
+    fechaPublicacion: '2026-12-13',
+    fechaActualizacion: '2026-12-21',
     intro:
       'Un vision board suele verse más veces en la pantalla de bloqueo del móvil que en un corcho en la pared. Para que quede nítido y el reloj no corte tus fotos, solo hay que exportar en el tamaño adecuado y evitar el zoom automático al colocarlo.',
     secciones: [
