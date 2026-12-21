@@ -40,6 +40,8 @@ export type CambiosPieza = Partial<
     color?: string;
     relleno?: string;
     pie?: string;
+    imagenId?: string;
+    textoAlternativo?: string;
   }
 >;
 
@@ -293,6 +295,10 @@ function aplicarCambiosAPieza(pieza: Pieza, cambios: CambiosPieza): Pieza {
   const imagenActualizada: Pieza = {
     ...pieza,
     ...baseActualizada,
+    ...(cambios.imagenId !== undefined ? { imagenId: cambios.imagenId } : {}),
+    ...(cambios.textoAlternativo !== undefined
+      ? { textoAlternativo: cambios.textoAlternativo }
+      : {}),
   };
   if (cambios.pie !== undefined) {
     return { ...imagenActualizada, pie: cambios.pie };

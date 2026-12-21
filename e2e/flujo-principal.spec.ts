@@ -62,7 +62,7 @@ test('flujo completo: subir foto, persistencia tras recarga, exportar sin EXIF y
   await expect(page.getByRole('heading', { name: 'Tu vision board' })).toBeVisible();
 
   // 1. Subir foto sintética desde fixtures/ y añadir una frase sugerida
-  const inputFoto = page.locator('input[type="file"][accept*="image/jpeg"]');
+  const inputFoto = page.locator('input[type="file"][accept*="image/jpeg"][multiple]');
   await inputFoto.setInputFiles('fixtures/muestra/viaje.jpg');
   // El editor abre precargado con 7 piezas de ejemplo (4 fotos + 3 textos); al subir 1 foto pasa a 8
   await expect(page.getByRole('button', { name: /Capas \(8\)/ }).first()).toBeVisible();

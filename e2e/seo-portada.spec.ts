@@ -106,7 +106,7 @@ test.describe('Portada editorial, páginas temáticas y SEO técnico', () => {
     await expect(botonStories).toBeVisible();
 
     const [descarga] = await Promise.all([page.waitForEvent('download'), botonStories.click()]);
-    expect(descarga.suggestedFilename()).toContain('movil-generico');
+    expect(descarga.suggestedFilename()).toContain('stories-9x16');
 
     // Pantalla de cierre con @caroldev3 y botón "Haz otro tablero"
     const cierre = page.getByTestId('pantalla-cierre-compartido');

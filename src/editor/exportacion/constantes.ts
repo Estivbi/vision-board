@@ -7,9 +7,10 @@
 export const HANDLE_INSTAGRAM = '@caroldev3';
 export const URL_INSTAGRAM = 'https://instagram.com/caroldev3';
 export const DOMINIO_MARCA_AGUA =
-  import.meta.env.PUBLIC_WATERMARK_DOMAIN ?? `stibios · ${HANDLE_INSTAGRAM}`;
-export const RUTA_CORTA_MARCA_AGUA = import.meta.env.PUBLIC_WATERMARK_PATH ?? '';
-export const URL_LISTA_ESPERA_PRO = import.meta.env.PUBLIC_PRO_WAITLIST_URL ?? '';
+  import.meta.env.PUBLIC_WATERMARK_DOMAIN || `stibios · ${HANDLE_INSTAGRAM}`;
+export const RUTA_CORTA_MARCA_AGUA = import.meta.env.PUBLIC_WATERMARK_PATH || '';
+export const URL_LISTA_ESPERA_PRO = import.meta.env.PUBLIC_PRO_WAITLIST_URL || '';
+export const MOSTRAR_PRO_PREVIEW = import.meta.env.PUBLIC_SHOW_PRO_PREVIEW === 'true';
 
 /**
  * Calcula el año objetivo del vision board según la fecha actual:
