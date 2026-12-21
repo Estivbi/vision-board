@@ -9,6 +9,7 @@ import {
   leerTableroLocal,
   limpiarImagenesHuerfanasLocales,
 } from './almacen/almacenLocal';
+import { activarAnaliticaVercelSiCorresponde } from './analitica/adaptadorVercel';
 import { extraerUtmDeUrl, registrarEvento, type ContextoUtm } from './analitica/medicion';
 import { encontrarHuecoLibre } from './composicion/autoComposicion';
 import {
@@ -192,6 +193,8 @@ export function EditorApp() {
         // En desarrollo sobre HTTP no-localhost el navegador bloquea SW; no afecta al editor.
       });
     }
+
+    activarAnaliticaVercelSiCorresponde();
 
     const origenInicio = paramsInicialesRef.current?.area
       ? 'tematica'

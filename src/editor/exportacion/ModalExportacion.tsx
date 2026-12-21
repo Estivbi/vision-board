@@ -258,7 +258,7 @@ export function ModalExportacion({
           <button
             type="button"
             onClick={onCerrar}
-            className="min-h-[36px] rounded-md border border-[var(--color-borde)] px-3 text-xs font-medium"
+            className="min-h-[36px] shrink-0 whitespace-nowrap rounded-md border border-[var(--color-borde)] px-3 text-xs font-medium"
           >
             Cerrar ✕
           </button>
