@@ -1,11 +1,6 @@
 ---
 import BaseLayout from '../layouts/BaseLayout.astro';
-import {
-  EMAIL_CONTACTO,
-  HANDLE_INSTAGRAM,
-  TITULAR_PROYECTO,
-  URL_INSTAGRAM,
-} from '../contenido/sitio';
+import { EMAIL_CONTACTO, HANDLE_INSTAGRAM, URL_INSTAGRAM, URL_STIBIOS } from '../contenido/sitio';
 ---
 
 <BaseLayout
@@ -21,7 +16,11 @@ import {
       Términos de uso
     </h1>
     <p class="mt-4 text-sm leading-relaxed text-[var(--color-tinta-suave)]">
-      Última actualización: diciembre de 2026 · Titular: {TITULAR_PROYECTO}.
+      Última actualización: diciembre de 2026 · Titular:{' '}
+      <a href={URL_STIBIOS} rel="noopener noreferrer" class="text-[var(--color-acento)] underline">
+        Stibios
+      </a>{' '}
+      (proyecto personal de Carol).
     </p>
 
     <div class="mt-8 space-y-8 text-sm leading-relaxed text-[var(--color-tinta-suave)]">

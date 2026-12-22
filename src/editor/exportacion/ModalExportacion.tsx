@@ -253,7 +253,7 @@ export function ModalExportacion({
               Exportar vision board
             </h2>
             <p className="text-xs text-[var(--color-tinta-suave)]">
-              Sin EXIF ni ubicación · generado al 100 % en tu dispositivo
+              Sin datos de ubicación · generado al 100 % en tu dispositivo
             </p>
           </div>
           <button

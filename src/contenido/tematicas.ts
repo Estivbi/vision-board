@@ -66,7 +66,7 @@ export const TEMATICAS: readonly PaginaTematica[] = [
       {
         pregunta: '¿Mis fotos se suben a internet al crear el tablero?',
         respuesta:
-          'No. Todo ocurre en tu navegador: tus imágenes se guardan solo en tu dispositivo y se eliminan los metadatos EXIF al exportar.',
+          'No. Todo ocurre en tu navegador: tus imágenes se guardan solo en tu dispositivo y al exportar eliminamos cualquier dato de ubicación.',
       },
     ],
   },
@@ -225,7 +225,7 @@ export const TEMATICAS: readonly PaginaTematica[] = [
       {
         pregunta: '¿Es privado subir fotos personales de pareja o familia?',
         respuesta:
-          'Las fotos nunca se suben a ningún servidor. Permanecen únicamente en tu dispositivo y al exportar se eliminan los metadatos EXIF de ubicación.',
+          'Las fotos nunca se suben a ningún servidor. Permanecen únicamente en tu dispositivo y al exportar eliminamos cualquier dato de ubicación.',
       },
       {
         pregunta: '¿Puedo descargarlo en tamaño horizontal para el ordenador?',
