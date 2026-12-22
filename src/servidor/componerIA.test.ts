@@ -1,5 +1,6 @@
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
+  limpiarCacheAlertasEnMemoria,
   procesarSolicitudComponer,
   sanitizarPropuestaIA,
   validarEntradaComponer,
@@ -7,6 +8,9 @@ import {
 } from './componerIA';
 
 describe('componerIA (endpoint híbrido con fallback silencioso y alertas)', () => {
+  beforeEach(() => {
+    limpiarCacheAlertasEnMemoria();
+  });
   it('valida la entrada y recorta resúmenes largos sin aceptar payloads vacíos', () => {
     expect(validarEntradaComponer(null)).toBeNull();
     expect(validarEntradaComponer({ resumen: '   ' })).toBeNull();
@@ -125,5 +129,23 @@ describe('componerIA (endpoint híbrido con fallback silencioso y alertas)', () 
     expect(resultado.modo).toBe('local');
     expect(resultado.area).toBe('aprendizaje');
     expect(urlsLlamadas.some((u) => u.includes('api.telegram.org'))).toBe(true);
+
+    // Un segundo 429 en la misma instancia y día no vuelve a disparar alerta (sin spam)
+    const llamadasAntes = urlsLlamadas.length;
+    await procesarSolicitudComponer(
+      entrada,
+      {
+        geminiApiKey: 'test-key',
+        telegramBotToken: 'bot-token',
+        telegramChatId: '12345',
+      },
+      {
+        fetchFn: fetchMock,
+        llamarGeminiFn: async () => {
+          throw { status: 429, message: 'RESOURCE_EXHAUSTED' };
+        },
+      },
+    );
+    expect(urlsLlamadas.length).toBe(llamadasAntes);
   });
 });

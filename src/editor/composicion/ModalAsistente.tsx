@@ -45,6 +45,8 @@ export function ModalAsistente({
   const [variacion, setVariacion] = useState(0);
   const [ultimaPropuesta, setUltimaPropuesta] = useState<PropuestaComposicion | null>(null);
   const inputFotosRef = useRef<HTMLInputElement | null>(null);
+  const abiertoRef = useRef(abierto);
+  abiertoRef.current = abierto;
 
   useEffect(() => {
     if (!abierto) return;
@@ -77,7 +79,7 @@ export function ModalAsistente({
     let propuesta: PropuestaComposicion;
     try {
       const controlador = new AbortController();
-      const temporizador = window.setTimeout(() => controlador.abort(), 5500);
+      const temporizador = window.setTimeout(() => controlador.abort(), 6500);
       try {
         const res = await fetch('/api/componer', {
           method: 'POST',
@@ -107,6 +109,8 @@ export function ModalAsistente({
     } finally {
       setCargando(false);
     }
+
+    if (!abiertoRef.current) return;
 
     setUltimaPropuesta(propuesta);
     setVariacion(1);

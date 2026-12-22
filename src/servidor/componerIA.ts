@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { GoogleGenAI } from '@google/genai';
 import {
   generarPropuestaLocal,
@@ -24,10 +25,20 @@ import { esNumeroMes, type NumeroMes } from '../editor/planificador/estadoPlanif
 export const MODELO_GEMINI_COMPOSICION = 'gemini-3.5-flash-lite';
 export const MAX_CARACTERES_RESUMEN = 280;
 export const LIMITE_DIARIO_POR_DEFECTO = 400;
+export const LIMITE_ANTIBOT_HORA_POR_IP = 15;
 const TIMEOUT_GEMINI_MS = 5000;
-const TIMEOUT_REDIS_MS = 1500;
-const TIMEOUT_ALERTA_MS = 3000;
+const TIMEOUT_REDIS_MS = 1200;
+const TIMEOUT_ALERTA_MS = 2000;
 const TTL_CLAVES_DIARIAS_SEG = 172_800; // 48 h
+const TTL_CLAVES_HORA_SEG = 7200; // 2 h
+
+/** Deduplicación en memoria por instancia para evitar spam de alertas si Redis no está disponible. */
+const alertasEnviadasEnMemoria = new Set<string>();
+
+/** Solo para pruebas unitarias. */
+export function limpiarCacheAlertasEnMemoria(): void {
+  alertasEnviadasEnMemoria.clear();
+}
 
 const PLANTILLAS_VALIDAS = new Set<PlantillaSoportadaId>([
   'editorial-papel',
@@ -72,6 +83,7 @@ export interface DependenciasComponer {
     apiKey: string,
   ) => Promise<Record<string, unknown> | null>;
   readonly ahoraFn?: () => Date;
+  readonly ipCliente?: string | undefined;
 }
 
 const ESQUEMA_PROPUESTA_GEMINI = {
@@ -249,14 +261,29 @@ async function fetchConTimeout(
   }
 }
 
-async function incrementarContadorRedis(
+async function incrementarContadoresRedis(
   fetchFn: typeof fetch,
   env: ConfigEntornoComponer,
   fecha: string,
-): Promise<number | null> {
-  if (!env.upstashRedisUrl || !env.upstashRedisToken) return null;
+  horaIso: string,
+  ipCliente?: string,
+): Promise<{ readonly usoDiario: number | null; readonly usoIpHora: number | null }> {
+  if (!env.upstashRedisUrl || !env.upstashRedisToken) {
+    return { usoDiario: null, usoIpHora: null };
+  }
   const base = env.upstashRedisUrl.replace(/\/+$/, '');
-  const clave = `vb:ia:dia:${fecha}`;
+  const claveDia = `vb:ia:dia:${fecha}`;
+  const comandos: (string | number)[][] = [
+    ['INCR', claveDia],
+    ['EXPIRE', claveDia, TTL_CLAVES_DIARIAS_SEG],
+  ];
+
+  // Hasheamos la IP para no guardar direcciones IP en claro en Redis.
+  if (ipCliente) {
+    const hashIp = createHash('sha256').update(ipCliente).digest('hex').slice(0, 16);
+    const claveIp = `vb:ia:ip:${hashIp}:${horaIso}`;
+    comandos.push(['INCR', claveIp], ['EXPIRE', claveIp, TTL_CLAVES_HORA_SEG]);
+  }
 
   try {
     const res = await fetchConTimeout(
@@ -268,30 +295,39 @@ async function incrementarContadorRedis(
           Authorization: `Bearer ${env.upstashRedisToken}`,
           'Content-Type': 'application/json',
         },
-        body: JSON.stringify([
-          ['INCR', clave],
-          ['EXPIRE', clave, TTL_CLAVES_DIARIAS_SEG],
-        ]),
+        body: JSON.stringify(comandos),
       },
       TIMEOUT_REDIS_MS,
     );
-    if (!res.ok) return null;
+    if (!res.ok) return { usoDiario: null, usoIpHora: null };
     const datos = (await res.json()) as { result?: unknown }[];
-    const valor = datos?.[0]?.result;
-    return typeof valor === 'number' ? valor : null;
+    const usoDiario = typeof datos?.[0]?.result === 'number' ? datos[0].result : null;
+    const usoIpHora = ipCliente && typeof datos?.[2]?.result === 'number' ? datos[2].result : null;
+    return { usoDiario, usoIpHora };
   } catch {
-    return null;
+    return { usoDiario: null, usoIpHora: null };
   }
 }
 
-/** Reserva el envío de una alerta en Redis (máx. 1 vez por umbral y día). Si no hay Redis, permite enviar. */
+/**
+ * Reserva el envío de una alerta (máx. 1 vez por umbral y día).
+ * Usa dedupe en memoria como primera barrera (protege si Redis falta o falla) y Redis SET NX
+ * para coordinar entre instancias serverless.
+ */
 async function reservarEnvioAlerta(
   fetchFn: typeof fetch,
   env: ConfigEntornoComponer,
   nivel: NivelAlertaCuota,
   fecha: string,
 ): Promise<boolean> {
-  if (!env.upstashRedisUrl || !env.upstashRedisToken) return true;
+  const claveMemoria = `${nivel}:${fecha}`;
+  if (alertasEnviadasEnMemoria.has(claveMemoria)) return false;
+
+  if (!env.upstashRedisUrl || !env.upstashRedisToken) {
+    alertasEnviadasEnMemoria.add(claveMemoria);
+    return true;
+  }
+
   const base = env.upstashRedisUrl.replace(/\/+$/, '');
   const clave = `vb:ia:alerta:${nivel}:${fecha}`;
 
@@ -309,10 +345,16 @@ async function reservarEnvioAlerta(
       },
       TIMEOUT_REDIS_MS,
     );
-    if (!res.ok) return true;
+    if (!res.ok) {
+      alertasEnviadasEnMemoria.add(claveMemoria);
+      return true;
+    }
     const datos = (await res.json()) as { result?: unknown }[];
-    return datos?.[0]?.result === 'OK';
+    const reservada = datos?.[0]?.result === 'OK';
+    alertasEnviadasEnMemoria.add(claveMemoria);
+    return reservada;
   } catch {
+    alertasEnviadasEnMemoria.add(claveMemoria);
     return true;
   }
 }
@@ -405,24 +447,20 @@ async function llamarGeminiPorDefecto(
     `Fotos locales disponibles (solo orientación): ${entrada.orientaciones.verticales} verticales, ${entrada.orientaciones.horizontales} horizontales, ${entrada.orientaciones.cuadradas} cuadradas.`,
   ].join('\n');
 
-  const peticion = ai.interactions.create({
-    model: MODELO_GEMINI_COMPOSICION,
-    input: prompt,
-    system_instruction: INSTRUCCION_SISTEMA,
-    store: false,
-    response_format: {
-      type: 'text',
-      mime_type: 'application/json',
-      schema: ESQUEMA_PROPUESTA_GEMINI,
+  const respuesta = await ai.interactions.create(
+    {
+      model: MODELO_GEMINI_COMPOSICION,
+      input: prompt,
+      system_instruction: INSTRUCCION_SISTEMA,
+      store: false,
+      response_format: {
+        type: 'text',
+        mime_type: 'application/json',
+        schema: ESQUEMA_PROPUESTA_GEMINI,
+      },
     },
-  });
-
-  const respuesta = await Promise.race([
-    peticion,
-    new Promise<never>((_, reject) =>
-      setTimeout(() => reject(new Error('TIMEOUT_GEMINI')), TIMEOUT_GEMINI_MS),
-    ),
-  ]);
+    { timeout: TIMEOUT_GEMINI_MS, maxRetries: 0 },
+  );
 
   const texto = respuesta.output_text;
   if (!texto) return null;
@@ -454,6 +492,7 @@ export async function procesarSolicitudComponer(
   const llamarGeminiFn = deps.llamarGeminiFn ?? llamarGeminiPorDefecto;
   const ahora = (deps.ahoraFn ?? (() => new Date()))();
   const fecha = formatearFechaUTC(ahora);
+  const horaIso = ahora.toISOString().slice(0, 13);
   const limiteDiario =
     env.limiteDiario && env.limiteDiario > 0 ? env.limiteDiario : LIMITE_DIARIO_POR_DEFECTO;
 
@@ -461,10 +500,21 @@ export async function procesarSolicitudComponer(
     return generarPropuestaLocal(entrada.resumen, entrada.anio, 0);
   }
 
-  const usoDiario = await incrementarContadorRedis(fetchFn, env, fecha);
+  const { usoDiario, usoIpHora } = await incrementarContadoresRedis(
+    fetchFn,
+    env,
+    fecha,
+    horaIso,
+    deps.ipCliente,
+  );
+
+  // Techo silencioso anti-bot por IP (15/hora): invisible para usuarias reales, frena bucles curl.
+  if (usoIpHora !== null && usoIpHora > LIMITE_ANTIBOT_HORA_POR_IP) {
+    return generarPropuestaLocal(entrada.resumen, entrada.anio, 0);
+  }
 
   if (usoDiario !== null) {
-    if (usoDiario >= limiteDiario) {
+    if (usoDiario > limiteDiario) {
       await enviarAlertasCuota(fetchFn, env, {
         nivel: 'limite_diario',
         usoDiario,

@@ -328,10 +328,12 @@ export function aplicarPropuestaAPiezas(
   });
 
   const desplazamiento = ordenadas.length > 0 ? Math.abs(variacion) % ordenadas.length : 0;
-  const fotosRotadas =
+  // Acotamos a 20 fotos para dejar hueco a título + 2 frases sin superar el límite de 24 piezas.
+  const fotosRotadas = (
     desplazamiento > 0
       ? [...ordenadas.slice(desplazamiento), ...ordenadas.slice(0, desplazamiento)]
-      : ordenadas;
+      : ordenadas
+  ).slice(0, 20);
 
   const frasesLimpias = propuesta.frases
     .map((f) => f.trim())

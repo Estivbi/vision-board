@@ -63,7 +63,14 @@ export const POST: APIRoute = async ({ request }) => {
     });
   }
 
-  const propuesta = await procesarSolicitudComponer(entrada, leerEntorno());
+  const ipCruda =
+    request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ??
+    request.headers.get('x-real-ip')?.trim() ??
+    undefined;
+
+  const propuesta = await procesarSolicitudComponer(entrada, leerEntorno(), {
+    ipCliente: ipCruda,
+  });
 
   return new Response(JSON.stringify(propuesta), {
     status: 200,
