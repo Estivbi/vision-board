@@ -131,3 +131,32 @@ test('flujo completo: subir foto, persistencia tras recarga, exportar sin EXIF y
   // 4. Ninguna petición salió hacia dominios externos
   expect(peticionesExternas).toEqual([]);
 });
+
+test('asistente "Montar con tus fotos": compone en fallback local, añade metas al plan y no envía fotos', async ({
+  page,
+}) => {
+  const peticionesComponer: string[] = [];
+  page.on('request', (req) => {
+    if (req.url().includes('/api/componer')) {
+      peticionesComponer.push(req.postData() ?? '');
+    }
+  });
+
+  await page.goto('/crear');
+  await page.getByRole('button', { name: 'Montar', exact: true }).click();
+  await expect(page.getByRole('dialog', { name: 'Montar con tus fotos' })).toBeVisible();
+
+  await page
+    .getByLabel(/¿En qué quieres centrarte/i)
+    .fill('Viajar a Japón en otoño y ahorrar cada mes');
+  await page.getByRole('button', { name: 'Montar mi tablero' }).click();
+
+  await expect(page.getByRole('dialog', { name: 'Montar con tus fotos' })).toBeHidden();
+  await expect(page.getByRole('button', { name: /Plan 12 meses \(3\)/i })).toBeVisible();
+
+  // Verificar que el payload enviado a /api/componer nunca contiene imágenes ni base64
+  for (const cuerpo of peticionesComponer) {
+    expect(cuerpo).not.toContain('data:image');
+    expect(cuerpo.length).toBeLessThan(1024);
+  }
+});

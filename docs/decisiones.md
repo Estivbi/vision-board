@@ -173,3 +173,19 @@ Este documento recoge las decisiones técnicas relevantes del proyecto: el conte
   - Las páginas de contenido (`/`, `/vision-board/*`, `/guias/*`, `/privacidad`, `/terminos`) mantienen 0 KB de JS ejecutable.
   - Todos los eventos se serializan mediante listas cerradas (`serializarEventoParaVercel`), garantizando que nunca salen textos ni fotos del usuario.
   - `/privacidad` documenta explícitamente el uso de Vercel Web Analytics sin cookies.
+
+---
+
+## ADR-014 · Asistente de composición híbrido (Gemini solo texto + fallback local + Redis efímero)
+
+- **Fecha:** 2026-12-22
+- **Contexto:** Queremos ofrecer un asistente «Montar con tus fotos» donde la usuaria sube sus fotos y escribe en 1–2 líneas qué quiere para el año, sin romper la promesa core de privacidad («las fotos nunca salen del dispositivo») ni arriesgar factura si un Reel se viraliza.
+- **Decisión:**
+  1. **Arquitectura híbrida:** instalar `@google/genai` (0 KB en cliente) y `@astrojs/vercel` para exponer una única ruta serverless `POST /api/componer` (`export const prerender = false`), manteniendo las 19 páginas HTML estáticas y con 0 KB JS fuera de `/crear`.
+  2. **Solo texto a Gemini:** las fotos se procesan y componen 100 % en el navegador (`compositorInteligente.ts`). Al servidor solo viaja el resumen breve opcional (≤ 280 chars) y el conteo anónimo de orientaciones. Se usa `gemini-3.5-flash-lite` con `store: false`, `maxRetries: 0` y `timeout: 5000 ms`.
+  3. **Fallback silencioso y alertas sin spam:** contador efímero diario + techo silencioso anti-bot por IP hasheada en Upstash Redis vía `fetch` REST (0 dependencias extra, sin base de datos de usuarios). Al cruzar 70 %, 90 %, límite diario o `429`, envía alerta deduplicada (memoria + Redis `SET NX`) a Telegram y al webhook opcional `STIBIOS_ALERT_WEBHOOK_URL` (`stibios-agents`), degradando en silencio al compositor local.
+- **Consecuencias:**
+  - Las imágenes del usuario nunca salen del dispositivo y el editor sigue funcionando 100 % offline.
+  - `/privacidad` y `public/llms.txt` matizan explícitamente el envío opcional del resumen de texto.
+  - **Nota legal EEE/Europa:** antes de activar `GEMINI_API_KEY` en producción para usuarias en la UE/EEE, revisar en Google AI Studio si las condiciones vigentes exigen capa de pago (billing activo) para tráfico del EEE; hasta entonces o ante cualquier límite, la web degrada de forma transparente al compositor local.
+

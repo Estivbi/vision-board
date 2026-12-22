@@ -46,6 +46,11 @@ export type EventoMedicion =
       readonly tipo: 'compartido_copiado';
       readonly objetivo: 'enlace' | 'hashtags';
       readonly utm?: ContextoUtm;
+    }
+  | {
+      readonly tipo: 'asistente_usado';
+      readonly modo: 'ia' | 'local';
+      readonly utm?: ContextoUtm;
     };
 
 export interface AdaptadorMedicion {
