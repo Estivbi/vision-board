@@ -11,6 +11,7 @@ const urlCruda = import.meta.env.PUBLIC_SITE_URL ?? 'https://vision-board-psi-ni
 
 export const SITE_URL = urlCruda.replace(/\/+$/, '');
 export const NOMBRE_SITIO = 'Vision board';
+export const URL_STIBIOS = 'https://stibios.com';
 export const TITULAR_PROYECTO = 'Stibios (proyecto personal de Carol)';
 export { HANDLE_INSTAGRAM, URL_INSTAGRAM };
 export const EMAIL_CONTACTO =

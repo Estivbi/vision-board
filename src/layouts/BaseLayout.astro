@@ -1,6 +1,12 @@
 ---
 import '../styles/global.css';
-import { HANDLE_INSTAGRAM, NOMBRE_SITIO, URL_INSTAGRAM, urlAbsoluta } from '../contenido/sitio';
+import {
+  HANDLE_INSTAGRAM,
+  NOMBRE_SITIO,
+  URL_INSTAGRAM,
+  URL_STIBIOS,
+  urlAbsoluta,
+} from '../contenido/sitio';
 
 /**
  * Layout base compartido por todas las páginas estáticas y el editor.
@@ -135,7 +141,14 @@ function serializarJsonLd(
         <div class="mx-auto flex max-w-5xl flex-col gap-6 px-5 py-10 text-sm text-[var(--color-tinta-suave)] sm:flex-row sm:items-center sm:justify-between sm:px-6">
           <div>
             <p class="font-[family-name:var(--font-serif-editorial)] text-base text-[var(--color-tinta)]">
-              Vision board · Stibios
+              Vision board ·{' '}
+              <a
+                href={URL_STIBIOS}
+                rel="noopener noreferrer"
+                class="underline decoration-[var(--color-borde)] underline-offset-4 transition-colors hover:text-[var(--color-acento)] hover:decoration-[var(--color-acento)]"
+              >
+                Stibios
+              </a>
             </p>
             <p class="mt-1 max-w-md text-xs leading-relaxed">
               Herramienta gratuita de visualización y planificación personal. Sin registro, sin
@@ -175,6 +188,13 @@ function serializarJsonLd(
               class="inline-flex min-h-7 items-center py-1 hover:text-[var(--color-tinta)]"
             >
               Términos de uso
+            </a>
+            <a
+              href={URL_STIBIOS}
+              rel="noopener noreferrer"
+              class="inline-flex min-h-7 items-center py-1 hover:text-[var(--color-tinta)]"
+            >
+              stibios.com
             </a>
             <a
               href={URL_INSTAGRAM}

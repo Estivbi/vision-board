@@ -169,18 +169,18 @@ const sizesAttr = esTarjeta ? '(max-width: 640px) 42vw, 130px' : '(max-width: 76
 <div
   class={`relative flex flex-col justify-between overflow-hidden border ${clasesFondo} ${
     esHero
-      ? 'aspect-[9/16] rounded-[28px] border-[6px] border-[#1E1B18] p-3 shadow-lg'
+      ? 'aspect-[1170/2532] rounded-[34px] border-[6px] border-[#1E1B18] px-3 pt-4 pb-3 shadow-lg'
       : esTarjeta
         ? 'aspect-[3/4] rounded-lg p-2.5 pb-2'
-        : 'aspect-[9/15] rounded-xl p-3'
+        : 'aspect-[1170/2532] rounded-[26px] px-3 pt-4 pb-3'
   }`}
 >
-  <!-- Franja superior despejada para el reloj -->
-  <div class={`${esTarjeta ? 'pt-0.5 pb-1' : 'pt-1 pb-2'} text-center`} aria-hidden="true">
+  <!-- Franja superior despejada para el reloj (proporción real de pantalla de bloqueo) -->
+  <div class={`${esTarjeta ? 'pt-0.5 pb-1' : 'pt-2 pb-4'} text-center`} aria-hidden="true">
     {!esTarjeta && <p class={`text-[8px] ${claseTextoSuave}`}>Martes, 12 de enero</p>}
     <p
       class={`font-[family-name:var(--font-serif-editorial)] leading-none ${
-        esTarjeta ? 'text-base' : 'text-2xl'
+        esTarjeta ? 'text-base' : 'text-[28px]'
       }`}
     >
       09:41
@@ -204,22 +204,28 @@ const sizesAttr = esTarjeta ? '(max-width: 640px) 42vw, 130px' : '(max-width: 76
     </span>
   </div>
 
-  <!-- Composición editorial: 4 fotos específicas + 2 bloques de texto -->
-  <div class={`grid flex-1 grid-cols-2 ${esPolaroid ? 'gap-2' : 'gap-1.5'}`}>
-    <div class={`flex flex-col ${esPolaroid ? 'gap-2' : 'gap-1.5'}`}>
-      <div class={esPolaroid ? '-rotate-2 bg-[#FFFDF9] p-1 pb-2.5 shadow-xs' : 'flex-1'}>
+  <!-- Composición editorial: 4 fotos específicas + 2 bloques de texto alineados a altura completa -->
+  <div class={`grid min-h-0 flex-1 grid-cols-2 ${esPolaroid ? 'gap-2' : 'gap-1.5'}`}>
+    <div class={`flex min-h-0 flex-col ${esPolaroid ? 'gap-2' : 'gap-1.5'}`}>
+      <div
+        class={
+          esPolaroid
+            ? 'min-h-0 flex-1 -rotate-2 bg-[#FFFDF9] p-1 pb-2.5 shadow-xs'
+            : 'min-h-0 flex-[1.25]'
+        }
+      >
         <Image
           src={f1}
           alt=""
           widths={anchoMiniatura}
           sizes={sizesAttr}
           loading={esHero ? 'eager' : 'lazy'}
-          class={`w-full ${esTarjeta ? 'aspect-[4/3]' : 'aspect-[4/5]'} ${claseFoto}`}
+          class={`h-full w-full ${claseFoto}`}
         />
       </div>
       <div
         aria-hidden="true"
-        class={`rounded-[2px] border px-1.5 py-1 text-center ${claseBordeSuave} ${
+        class={`shrink-0 rounded-[2px] border px-1.5 py-1 text-center ${claseBordeSuave} ${
           esOscuro ? 'bg-[#1E1C1A]' : 'bg-[#FFFDF9]/85'
         }`}
       >
@@ -232,32 +238,44 @@ const sizesAttr = esTarjeta ? '(max-width: 640px) 42vw, 130px' : '(max-width: 76
         </p>
       </div>
       {!esTarjeta && (
-        <div class={esPolaroid ? 'rotate-1 bg-[#FFFDF9] p-1 pb-2.5 shadow-xs' : 'flex-1'}>
+        <div
+          class={
+            esPolaroid
+              ? 'min-h-0 flex-1 rotate-1 bg-[#FFFDF9] p-1 pb-2.5 shadow-xs'
+              : 'min-h-0 flex-1'
+          }
+        >
           <Image
             src={f3}
             alt=""
             widths={anchoMiniatura}
             sizes={sizesAttr}
             loading="lazy"
-            class={`aspect-square w-full ${claseFoto}`}
+            class={`h-full w-full ${claseFoto}`}
           />
         </div>
       )}
     </div>
 
-    <div class={`flex flex-col ${esPolaroid ? 'gap-2' : 'gap-1.5'}`}>
-      <div class={esPolaroid ? 'rotate-2 bg-[#FFFDF9] p-1 pb-2.5 shadow-xs' : ''}>
+    <div class={`flex min-h-0 flex-col ${esPolaroid ? 'gap-2' : 'gap-1.5'}`}>
+      <div
+        class={
+          esPolaroid
+            ? 'min-h-0 flex-1 rotate-2 bg-[#FFFDF9] p-1 pb-2.5 shadow-xs'
+            : 'min-h-0 flex-1'
+        }
+      >
         <Image
           src={f2}
           alt=""
           widths={anchoMiniatura}
           sizes={sizesAttr}
           loading={esHero ? 'eager' : 'lazy'}
-          class={`aspect-[4/3] w-full ${claseFoto}`}
+          class={`h-full w-full ${claseFoto}`}
         />
       </div>
       <div
-        class={`${claseTarjetaCita} ${esTarjeta ? 'p-1.5' : 'p-2'} flex flex-col justify-center`}
+        class={`${claseTarjetaCita} ${esTarjeta ? 'p-1.5' : 'p-2'} flex shrink-0 flex-col justify-center`}
         aria-hidden="true"
       >
         <p
@@ -269,14 +287,20 @@ const sizesAttr = esTarjeta ? '(max-width: 640px) 42vw, 130px' : '(max-width: 76
         </p>
       </div>
       {!esTarjeta && (
-        <div class={esPolaroid ? '-rotate-1 bg-[#FFFDF9] p-1 pb-2.5 shadow-xs' : 'flex-1'}>
+        <div
+          class={
+            esPolaroid
+              ? 'min-h-0 flex-1 -rotate-1 bg-[#FFFDF9] p-1 pb-2.5 shadow-xs'
+              : 'min-h-0 flex-[1.15]'
+          }
+        >
           <Image
             src={f4}
             alt=""
             widths={anchoMiniatura}
             sizes={sizesAttr}
             loading="lazy"
-            class={`aspect-[4/3] w-full ${claseFoto}`}
+            class={`h-full w-full ${claseFoto}`}
           />
         </div>
       )}
