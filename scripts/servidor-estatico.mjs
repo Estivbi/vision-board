@@ -1,4 +1,4 @@
-import { createReadStream } from 'node:fs';
+import { createReadStream, existsSync } from 'node:fs';
 import { stat } from 'node:fs/promises';
 import http from 'node:http';
 import path from 'node:path';
@@ -6,10 +6,11 @@ import path from 'node:path';
 /**
  * Servidor estático mínimo en primer plano para los tests E2E de Playwright.
  * Astro 7 `astro preview` demoniza el proceso y `vite preview` aplica fallback SPA;
- * este servidor sirve `dist/` con resolución de rutas limpias (`/crear` -> `/crear/index.html`).
+ * este servidor sirve `.vercel/output/static` (o `dist/`) con resolución de rutas limpias.
  */
 
-const DIST_DIR = path.resolve('dist');
+const VERCEL_STATIC_DIR = path.resolve('.vercel/output/static');
+const DIST_DIR = existsSync(VERCEL_STATIC_DIR) ? VERCEL_STATIC_DIR : path.resolve('dist');
 const DIST_PREFIX = DIST_DIR + path.sep;
 const PORT = Number(process.env.PORT ?? 4322);
 

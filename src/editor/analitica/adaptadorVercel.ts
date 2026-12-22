@@ -47,6 +47,9 @@ export function serializarEventoParaVercel(evento: EventoMedicion): {
     case 'compartido_copiado':
       propiedades.objetivo = evento.objetivo;
       break;
+    case 'asistente_usado':
+      propiedades.modo = evento.modo;
+      break;
   }
 
   if (evento.utm?.source) propiedades.utm_source = evento.utm.source;
