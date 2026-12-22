@@ -4,7 +4,7 @@
 // 8 temáticas con miniatura y bloque de prueba social (@caroldev3).
 import BaseLayout from '../layouts/BaseLayout.astro';
 import MockupTablero from '../componentes/MockupTablero.astro';
-import { HANDLE_INSTAGRAM, SITE_URL, URL_INSTAGRAM, urlAbsoluta } from '../contenido/sitio';
+import { HANDLE_INSTAGRAM, URL_INSTAGRAM, URL_STIBIOS, urlAbsoluta } from '../contenido/sitio';
 import { TEMATICAS } from '../contenido/tematicas';
 import { PLANTILLAS_APROBADAS } from '../editor/composicion/plantillas';
 import { obtenerAnioObjetivo } from '../editor/exportacion/constantes';
@@ -30,7 +30,7 @@ const jsonLdPortada = {
   publisher: {
     '@type': 'Person',
     name: 'Carol (Stibios)',
-    url: SITE_URL,
+    url: URL_STIBIOS,
   },
 };
 
@@ -303,7 +303,15 @@ const plantillasPorId = new Map(PLANTILLAS_APROBADAS.map((p) => [p.id, p]));
     <section class="mx-auto max-w-5xl px-5 pt-4 text-center sm:px-6">
       <div class="rounded-xl border border-[var(--color-borde)] bg-[var(--color-superficie)] px-6 py-10">
         <p class="font-[family-name:var(--font-mono-editorial)] text-xs tracking-[0.14em] text-[var(--color-acento)] uppercase">
-          Proyecto personal · Stibios ({HANDLE_INSTAGRAM})
+          Proyecto personal ·{' '}
+          <a
+            href={URL_STIBIOS}
+            rel="noopener noreferrer"
+            class="underline decoration-[var(--color-acento)]/40 underline-offset-4 hover:decoration-[var(--color-acento)]"
+          >
+            Stibios
+          </a>{' '}
+          ({HANDLE_INSTAGRAM})
         </p>
         <h2 class="mt-2 font-[family-name:var(--font-serif-editorial)] text-2xl font-normal sm:text-3xl">
           Tu vision board {anio}, listo en pocos minutos
