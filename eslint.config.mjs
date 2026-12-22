@@ -6,7 +6,7 @@ import tseslint from 'typescript-eslint';
 // Nota: eslint-plugin-jsx-a11y@6.10 aún declara peer eslint <= 9; se incorporará cuando soporte ESLint 10.
 export default [
   {
-    ignores: ['dist/**', '.astro/**', 'node_modules/**', 'coverage/**'],
+    ignores: ['dist/**', '.astro/**', '.vercel/**', 'node_modules/**', 'coverage/**'],
   },
   ...tseslint.configs.recommended,
   ...eslintPluginAstro.configs.recommended,

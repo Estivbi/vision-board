@@ -1,14 +1,17 @@
+import { existsSync } from 'node:fs';
 import { readdir, readFile } from 'node:fs/promises';
 import path from 'node:path';
 
 /**
- * Verifica dos invariantes del producto sobre la salida estática generada en dist/:
+ * Verifica dos invariantes del producto sobre la salida estática generada
+ * (`.vercel/output/static` con @astrojs/vercel o `dist/` en SSG puro):
  * 1. Las páginas de contenido (todo lo que no sea /crear) no cargan ningún <script>
  *    ejecutable. Solo se permite <script type="application/ld+json"> (Schema.org) sin src.
  * 2. Ningún HTML ni CSS carga recursos de red externos (sin CDNs, preload ni fuentes remotas).
  */
 
-const DIST_DIR = path.resolve('dist');
+const VERCEL_STATIC_DIR = path.resolve('.vercel/output/static');
+const DIST_DIR = existsSync(VERCEL_STATIC_DIR) ? VERCEL_STATIC_DIR : path.resolve('dist');
 const SCRIPT_TAG_RE = /<script\b([^>]*)>([\s\S]*?)<\/script>/gi;
 const JSON_LD_TYPE_RE = /\btype=["']application\/ld\+json["']/i;
 const SRC_ATTR_RE = /\bsrc\s*=/i;
@@ -80,6 +83,14 @@ for (const archivo of archivos) {
         errores.push(`${relativo}: carga un <link> externo no canónico`);
         break;
       }
+    }
+  } else if (relativo.endsWith('.js') || relativo.endsWith('.mjs')) {
+    const contenido = await readFile(archivo, 'utf8');
+    if (
+      contenido.includes('@google/genai') ||
+      contenido.includes('generativelanguage.googleapis.com')
+    ) {
+      errores.push(`${relativo}: el SDK de Gemini no debe incluirse en el bundle del navegador`);
     }
   } else if (relativo.endsWith('.css')) {
     const contenido = await readFile(archivo, 'utf8');

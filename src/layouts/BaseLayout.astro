@@ -100,9 +100,21 @@ function serializarJsonLd(
         <div class="mx-auto flex max-w-5xl items-center justify-between gap-4 px-5 py-4 sm:px-6">
           <a
             href="/"
-            class="font-[family-name:var(--font-serif-editorial)] text-xl tracking-tight text-[var(--color-tinta)] no-underline"
+            aria-label="Vision board — ir a la portada"
+            class="group inline-flex items-center gap-2 font-[family-name:var(--font-serif-editorial)] text-xl tracking-tight text-[var(--color-tinta)] no-underline transition-colors hover:text-[var(--color-acento)]"
           >
-            Vision board
+            <span
+              aria-hidden="true"
+              class="inline-grid h-5 w-5 grid-cols-2 gap-0.5 rounded-[4px] border border-[var(--color-borde)] bg-[var(--color-superficie)] p-0.5 transition-colors group-hover:border-[var(--color-acento)]"
+            >
+              <span class="rounded-[1px] bg-[var(--color-acento)]"></span>
+              <span class="rounded-[1px] bg-[var(--color-tinta)]/25"></span>
+              <span class="rounded-[1px] bg-[var(--color-tinta)]/25"></span>
+              <span class="rounded-[1px] bg-[var(--color-acento)]/60"></span>
+            </span>
+            <span class="underline decoration-transparent decoration-1 underline-offset-4 transition-colors group-hover:decoration-[var(--color-acento)]">
+              Vision board
+            </span>
           </a>
           <nav aria-label="Navegación principal" class="flex items-center gap-4 text-sm">
             <a

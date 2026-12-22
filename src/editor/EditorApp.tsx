@@ -13,6 +13,12 @@ import { activarAnaliticaVercelSiCorresponde } from './analitica/adaptadorVercel
 import { extraerUtmDeUrl, registrarEvento, type ContextoUtm } from './analitica/medicion';
 import { encontrarHuecoLibre } from './composicion/autoComposicion';
 import {
+  aplicarPropuestaAPiezas,
+  type FotoLocalEntrada,
+  type PropuestaComposicion,
+} from './composicion/compositorInteligente';
+import { ModalAsistente } from './composicion/ModalAsistente';
+import {
   AREAS_VIDA,
   FRASES_POR_AREA,
   obtenerPaletaPorId,
@@ -121,6 +127,7 @@ export function EditorApp() {
   const [estadoGuardado, setEstadoGuardado] = useState<'listo' | 'guardado' | 'error'>('listo');
   const [confirmandoBorrado, setConfirmandoBorrado] = useState(false);
   const [modalExportarAbierto, setModalExportarAbierto] = useState(false);
+  const [modalAsistenteAbierto, setModalAsistenteAbierto] = useState(false);
   const [modoVista, setModoVista] = useState<ModoVistaEditor>('tablero');
   const [mesActivoPlan, setMesActivoPlan] = useState<NumeroMes>(1);
   const [planAnual, setPlanAnual] = useState<PlanAnual>(
@@ -1287,6 +1294,13 @@ export function EditorApp() {
           <div className="flex shrink-0 items-center gap-1.5 lg:gap-2">
             <button
               type="button"
+              onClick={() => setModalAsistenteAbierto(true)}
+              className="min-h-[36px] rounded-md border border-[var(--color-acento)]/50 bg-[var(--color-fondo)] px-2.5 text-xs font-medium text-[var(--color-acento)] lg:px-3 lg:text-sm"
+            >
+              Montar
+            </button>
+            <button
+              type="button"
               aria-pressed={panelMovilAbierto === 'proyecto'}
               onClick={() => alternarPanelMovil('proyecto')}
               className="min-h-[36px] rounded-md border border-[var(--color-borde)] bg-[var(--color-fondo)] px-2.5 text-xs lg:hidden"
@@ -1624,6 +1638,13 @@ export function EditorApp() {
             >
               + Elegir fotos del dispositivo
             </button>
+            <button
+              type="button"
+              onClick={() => setModalAsistenteAbierto(true)}
+              className="w-full rounded-lg border border-[var(--color-acento)]/50 bg-[var(--color-fondo)] px-4 py-2 text-xs font-medium text-[var(--color-acento)] hover:bg-[var(--color-superficie-alt)]"
+            >
+              Montar tablero con mis fotos
+            </button>
 
             <div
               role="group"
@@ -1662,6 +1683,70 @@ export function EditorApp() {
           </aside>
         </div>
       )}
+
+      <ModalAsistente
+        abierto={modalAsistenteAbierto}
+        fotosActuales={tablero.piezas
+          .filter((p): p is Extract<Pieza, { tipo: 'imagen' }> => p.tipo === 'imagen')
+          .map((p): FotoLocalEntrada => ({
+            imagenId: p.imagenId,
+            textoAlternativo: p.textoAlternativo,
+            ancho: p.ancho,
+            alto: p.alto,
+          }))}
+        utm={utmInicialRef.current}
+        onAnadirFotos={importarArchivos}
+        onAplicarPropuesta={(
+          propuesta: PropuestaComposicion,
+          incluirMetasPlan: boolean,
+          variacion: number,
+        ) => {
+          const fotos = tablero.piezas
+            .filter((p): p is Extract<Pieza, { tipo: 'imagen' }> => p.tipo === 'imagen')
+            .map((p): FotoLocalEntrada => ({
+              imagenId: p.imagenId,
+              textoAlternativo: p.textoAlternativo,
+              ancho: p.ancho,
+              alto: p.alto,
+            }));
+          const piezasCompuestas = aplicarPropuestaAPiezas(
+            propuesta,
+            fotos,
+            formato,
+            tablero.mantenerZonaReloj,
+            variacion,
+          );
+          const nuevoTablero = crearEstadoInicial({
+            plantillaId: propuesta.plantillaId,
+            formatoId: tablero.formatoId,
+            piezas: piezasCompuestas,
+          }).presente;
+          dispatch({ tipo: 'REEMPLAZAR_TABLERO', tablero: nuevoTablero });
+          setAreaActiva(propuesta.area);
+          setPasoFraseHecho(true);
+
+          if (incluirMetasPlan && propuesta.metasPlan.length > 0) {
+            setPlanAnual((prev) => {
+              let actualizado = prev;
+              for (const meta of propuesta.metasPlan) {
+                actualizado = anadirMeta(actualizado, {
+                  id: crearIdUnico('meta'),
+                  titulo: meta.titulo,
+                  mes: meta.mes,
+                  area: meta.area,
+                });
+              }
+              return actualizado;
+            });
+          }
+
+          setModalAsistenteAbierto(false);
+          setAnuncio(
+            'Tablero montado con tus fotos y frases editables. Puedes deshacer con ↶ si prefieres el anterior.',
+          );
+        }}
+        onCerrar={() => setModalAsistenteAbierto(false)}
+      />
 
       <ModalExportacion
         abierto={modalExportarAbierto}
