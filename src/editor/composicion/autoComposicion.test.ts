@@ -67,6 +67,32 @@ describe('composición automática', () => {
     expect(resultado[1]!.y).toBeGreaterThan(resultado[0]!.y + resultado[0]!.alto);
   });
 
+  it('intercala fotos y textos en lugar de apilar todas las fotos arriba y todos los textos abajo', () => {
+    const mixtas: Pieza[] = [
+      ...crearPiezasPrueba(4),
+      ...Array.from({ length: 4 }, (_, i) => ({
+        id: `txt-${i + 1}`,
+        tipo: 'texto' as const,
+        contenido: `Frase ${i + 1}`,
+        variante: 'cita' as const,
+        x: 0,
+        y: 0,
+        ancho: 200,
+        alto: 120,
+        rotacion: 0,
+        bloqueada: false,
+      })),
+    ];
+
+    const resultado = componerAutomaticamente(mixtas, iphone, editorial);
+    const ordenVisual = [...resultado].sort((a, b) => a.y - b.y || a.x - b.x);
+    // Primera fila/tramo debe alternar imagen y texto, no 4 imágenes seguidas.
+    expect(ordenVisual[0]!.tipo).toBe('imagen');
+    expect(ordenVisual[1]!.tipo).toBe('texto');
+    expect(ordenVisual[2]!.tipo).toBe('imagen');
+    expect(ordenVisual[3]!.tipo).toBe('texto');
+  });
+
   it('coloca entre 1 y 12 piezas dentro del área útil sin solapes en modos rejilla y editorial', () => {
     const cantidades = [1, 2, 3, 4, 5, 6, 8, 12];
     const plantillasSinSolape = [editorial, nocturno];
