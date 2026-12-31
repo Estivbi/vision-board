@@ -1,3 +1,4 @@
+import { calcularAjusteTexto } from '../composicion/ajusteTexto';
 import type {
   FormatoExportacion,
   Paleta,
@@ -11,7 +12,7 @@ import {
   calcularTransformacionFormato,
   construirNombreArchivoExportacion,
 } from './adaptarFormato';
-import { DOMINIO_MARCA_AGUA, RUTA_CORTA_MARCA_AGUA, TAMANO_FUENTE_TEXTO } from './constantes';
+import { DOMINIO_MARCA_AGUA, RUTA_CORTA_MARCA_AGUA } from './constantes';
 import { calcularMarcaAgua } from './zonaSegura';
 
 export type TipoArchivoExportacion = 'png' | 'jpg';
@@ -196,30 +197,44 @@ function dibujarPiezaTexto(
   ctx.lineWidth = 2;
   ctx.stroke();
 
-  const tamanoBase = TAMANO_FUENTE_TEXTO[pieza.variante];
-  const fuente =
-    pieza.variante === 'etiqueta'
-      ? `${tamanoBase}px ui-monospace, Menlo, monospace`
-      : `${pieza.variante === 'cita' ? 'italic ' : ''}${tamanoBase}px Georgia, serif`;
+  const { tamanoFuente: tamanoInicial, padding } = calcularAjusteTexto(
+    pieza.contenido,
+    pieza.variante,
+    pieza.ancho,
+    pieza.alto,
+  );
+  const anchoUtil = Math.max(40, pieza.ancho - padding * 2);
+  const altoUtil = Math.max(28, pieza.alto - padding * 2);
 
-  ctx.font = fuente;
+  let tamanoFinal = tamanoInicial;
+  let lineas: string[] = [];
+
+  for (let t = tamanoInicial; t >= 14; t -= 2) {
+    const fuente =
+      pieza.variante === 'etiqueta'
+        ? `${t}px ui-monospace, Menlo, monospace`
+        : `${pieza.variante === 'cita' ? 'italic ' : ''}${t}px Georgia, serif`;
+    ctx.font = fuente;
+    const candidatas = dividirLineas(ctx, pieza.contenido, anchoUtil);
+    const inter = Math.round(t * 1.2);
+    const cabeAncho = candidatas.every((linea) => ctx.measureText(linea).width <= anchoUtil + 1);
+    tamanoFinal = t;
+    lineas = candidatas;
+    if (cabeAncho && candidatas.length * inter <= altoUtil) {
+      break;
+    }
+  }
+
   ctx.fillStyle = pieza.color ?? paleta.tinta;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
 
-  const padding = 24;
-  const lineas = dividirLineas(ctx, pieza.contenido, Math.max(40, pieza.ancho - padding * 2));
-  const interlineado = Math.round(tamanoBase * 1.2);
+  const interlineado = Math.round(tamanoFinal * 1.2);
   const altoTotal = lineas.length * interlineado;
   const inicioY = (pieza.alto - altoTotal) / 2 + interlineado / 2;
 
   for (let i = 0; i < lineas.length; i++) {
-    ctx.fillText(
-      lineas[i]!,
-      pieza.ancho / 2,
-      inicioY + i * interlineado,
-      pieza.ancho - padding * 2,
-    );
+    ctx.fillText(lineas[i]!, pieza.ancho / 2, inicioY + i * interlineado, anchoUtil);
   }
 
   ctx.restore();
