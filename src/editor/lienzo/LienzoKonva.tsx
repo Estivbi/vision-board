@@ -20,7 +20,7 @@ import type {
   Tablero,
 } from '../composicion/tipos';
 import { DOMINIO_MARCA_AGUA, RUTA_CORTA_MARCA_AGUA } from '../exportacion/constantes';
-import { calcularAjusteTexto } from '../composicion/ajusteTexto';
+import { calcularAjusteTexto, crearMedidorCanvas } from '../composicion/ajusteTexto';
 import { calcularZonaSegura } from '../exportacion/zonaSegura';
 
 export interface CambioTransformacion {
@@ -469,6 +469,7 @@ export function LienzoKonva({
                   pieza.variante,
                   pieza.ancho,
                   pieza.alto,
+                  crearMedidorCanvas(pieza.variante),
                 );
                 return (
                   <Group

@@ -100,11 +100,15 @@ function intercalarImagenesYTextos(
   indicesLibres: readonly number[],
   piezas: readonly Pieza[],
 ): number[] {
+  const titulos: number[] = [];
   const imagenes: number[] = [];
   const textosYOtros: number[] = [];
 
   for (const idx of indicesLibres) {
-    if (piezas[idx]!.tipo === 'imagen') {
+    const pieza = piezas[idx]!;
+    if (pieza.tipo === 'texto' && pieza.variante === 'titulo') {
+      titulos.push(idx);
+    } else if (pieza.tipo === 'imagen') {
       imagenes.push(idx);
     } else {
       textosYOtros.push(idx);
@@ -112,15 +116,15 @@ function intercalarImagenesYTextos(
   }
 
   if (imagenes.length === 0 || textosYOtros.length === 0) {
-    return [...indicesLibres];
+    return [...titulos, ...imagenes, ...textosYOtros];
   }
 
-  const total = indicesLibres.length;
-  const resultado: number[] = [];
+  const totalResto = imagenes.length + textosYOtros.length;
+  const resultado: number[] = [...titulos];
   let iImg = 0;
   let iTxt = 0;
 
-  for (let pos = 0; pos < total; pos++) {
+  for (let pos = 0; pos < totalResto; pos++) {
     const restantesImg = imagenes.length - iImg;
     const restantesTxt = textosYOtros.length - iTxt;
     if (restantesImg === 0) {
@@ -128,7 +132,6 @@ function intercalarImagenesYTextos(
     } else if (restantesTxt === 0) {
       resultado.push(imagenes[iImg++]!);
     } else {
-      // Reparto proporcional (Bresenham) empezando por foto para dar ritmo visual en cada fila.
       const progresoImg = iImg / imagenes.length;
       const progresoTxt = iTxt / textosYOtros.length;
       if (progresoImg <= progresoTxt) {

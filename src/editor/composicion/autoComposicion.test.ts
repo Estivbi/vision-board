@@ -91,6 +91,27 @@ describe('composición automática', () => {
     expect(ordenVisual[1]!.tipo).toBe('texto');
     expect(ordenVisual[2]!.tipo).toBe('imagen');
     expect(ordenVisual[3]!.tipo).toBe('texto');
+
+    // Si hay una pieza de variante 'titulo', se mantiene en la primera celda.
+    const conTitulo: Pieza[] = [
+      {
+        id: 'titulo-principal',
+        tipo: 'texto',
+        contenido: 'MI 2027',
+        variante: 'titulo',
+        x: 0,
+        y: 0,
+        ancho: 300,
+        alto: 100,
+        rotacion: 0,
+        bloqueada: false,
+      },
+      ...mixtas,
+    ];
+    const resultadoConTitulo = componerAutomaticamente(conTitulo, iphone, editorial);
+    const ordenConTitulo = [...resultadoConTitulo].sort((a, b) => a.y - b.y || a.x - b.x);
+    expect(ordenConTitulo[0]!.id).toBe('titulo-principal');
+    expect(ordenConTitulo[1]!.tipo).toBe('imagen');
   });
 
   it('coloca entre 1 y 12 piezas dentro del área útil sin solapes en modos rejilla y editorial', () => {

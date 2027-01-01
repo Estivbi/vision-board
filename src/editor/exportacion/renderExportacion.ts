@@ -197,37 +197,44 @@ function dibujarPiezaTexto(
   ctx.lineWidth = 2;
   ctx.stroke();
 
-  const { tamanoFuente: tamanoInicial, padding } = calcularAjusteTexto(
+  const medirConCtx = (texto: string, tamano: number) => {
+    ctx.font =
+      pieza.variante === 'etiqueta'
+        ? `${tamano}px ui-monospace, Menlo, monospace`
+        : `${pieza.variante === 'cita' ? 'italic ' : ''}${tamano}px Georgia, serif`;
+    return ctx.measureText(texto).width;
+  };
+
+  const { tamanoFuente: tamanoFinal, padding } = calcularAjusteTexto(
     pieza.contenido,
     pieza.variante,
     pieza.ancho,
     pieza.alto,
+    medirConCtx,
   );
   const anchoUtil = Math.max(40, pieza.ancho - padding * 2);
-  const altoUtil = Math.max(28, pieza.alto - padding * 2);
 
-  let tamanoFinal = tamanoInicial;
-  let lineas: string[] = [];
-
-  for (let t = tamanoInicial; t >= 14; t -= 2) {
-    const fuente =
-      pieza.variante === 'etiqueta'
-        ? `${t}px ui-monospace, Menlo, monospace`
-        : `${pieza.variante === 'cita' ? 'italic ' : ''}${t}px Georgia, serif`;
-    ctx.font = fuente;
-    const candidatas = dividirLineas(ctx, pieza.contenido, anchoUtil);
-    const inter = Math.round(t * 1.2);
-    const cabeAncho = candidatas.every((linea) => ctx.measureText(linea).width <= anchoUtil + 1);
-    tamanoFinal = t;
-    lineas = candidatas;
-    if (cabeAncho && candidatas.length * inter <= altoUtil) {
-      break;
-    }
-  }
+  ctx.font =
+    pieza.variante === 'etiqueta'
+      ? `${tamanoFinal}px ui-monospace, Menlo, monospace`
+      : `${pieza.variante === 'cita' ? 'italic ' : ''}${tamanoFinal}px Georgia, serif`;
+  const lineas = dividirLineas(ctx, pieza.contenido, anchoUtil);
 
   ctx.fillStyle = pieza.color ?? paleta.tinta;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
+
+  // Recortar al interior de la tarjeta para que nunca desborde el borde aunque haya texto extremo.
+  ctx.save();
+  trazarRectanguloRedondeado(
+    ctx,
+    2,
+    2,
+    pieza.ancho - 4,
+    pieza.alto - 4,
+    plantilla.radioEsquina * 2,
+  );
+  ctx.clip();
 
   const interlineado = Math.round(tamanoFinal * 1.2);
   const altoTotal = lineas.length * interlineado;
@@ -236,6 +243,7 @@ function dibujarPiezaTexto(
   for (let i = 0; i < lineas.length; i++) {
     ctx.fillText(lineas[i]!, pieza.ancho / 2, inicioY + i * interlineado, anchoUtil);
   }
+  ctx.restore();
 
   ctx.restore();
 }
