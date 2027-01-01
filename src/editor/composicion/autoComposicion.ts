@@ -81,7 +81,68 @@ function calcularProporcionesFila(
   if (esEditorial && enFila === 2) {
     return indiceFila % 2 === 0 ? [0.54, 0.46] : [0.46, 0.54];
   }
+  if (esEditorial && enFila === 3) {
+    const patrones = [
+      [0.38, 0.3, 0.32],
+      [0.3, 0.38, 0.32],
+      [0.32, 0.3, 0.38],
+    ] as const;
+    return patrones[indiceFila % patrones.length]!;
+  }
   return Array.from({ length: enFila }, () => 1 / enFila);
+}
+
+/**
+ * Intercala fotos y tarjetas de texto de forma equilibrada cuando conviven ambos tipos,
+ * evitando el efecto plano de «todas las fotos arriba y todos los textos abajo».
+ */
+function intercalarImagenesYTextos(
+  indicesLibres: readonly number[],
+  piezas: readonly Pieza[],
+): number[] {
+  const titulos: number[] = [];
+  const imagenes: number[] = [];
+  const textosYOtros: number[] = [];
+
+  for (const idx of indicesLibres) {
+    const pieza = piezas[idx]!;
+    if (pieza.tipo === 'texto' && pieza.variante === 'titulo') {
+      titulos.push(idx);
+    } else if (pieza.tipo === 'imagen') {
+      imagenes.push(idx);
+    } else {
+      textosYOtros.push(idx);
+    }
+  }
+
+  if (imagenes.length === 0 || textosYOtros.length === 0) {
+    return [...titulos, ...imagenes, ...textosYOtros];
+  }
+
+  const totalResto = imagenes.length + textosYOtros.length;
+  const resultado: number[] = [...titulos];
+  let iImg = 0;
+  let iTxt = 0;
+
+  for (let pos = 0; pos < totalResto; pos++) {
+    const restantesImg = imagenes.length - iImg;
+    const restantesTxt = textosYOtros.length - iTxt;
+    if (restantesImg === 0) {
+      resultado.push(textosYOtros[iTxt++]!);
+    } else if (restantesTxt === 0) {
+      resultado.push(imagenes[iImg++]!);
+    } else {
+      const progresoImg = iImg / imagenes.length;
+      const progresoTxt = iTxt / textosYOtros.length;
+      if (progresoImg <= progresoTxt) {
+        resultado.push(imagenes[iImg++]!);
+      } else {
+        resultado.push(textosYOtros[iTxt++]!);
+      }
+    }
+  }
+
+  return resultado;
 }
 
 function construirRejilla(
@@ -223,10 +284,11 @@ export function componerAutomaticamente(
     plantilla,
   );
 
+  const indicesOrdenados = intercalarImagenesYTextos(indicesLibres, piezas);
   const resultado: Pieza[] = piezas.map((pieza) => ({ ...pieza }));
 
-  for (let posicion = 0; posicion < indicesLibres.length; posicion++) {
-    const indiceOriginal = indicesLibres[posicion]!;
+  for (let posicion = 0; posicion < indicesOrdenados.length; posicion++) {
+    const indiceOriginal = indicesOrdenados[posicion]!;
     const pieza = piezas[indiceOriginal]!;
     const celda = celdas[posicion]!;
 

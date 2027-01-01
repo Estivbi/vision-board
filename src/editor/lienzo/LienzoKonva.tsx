@@ -19,11 +19,8 @@ import type {
   Plantilla,
   Tablero,
 } from '../composicion/tipos';
-import {
-  DOMINIO_MARCA_AGUA,
-  RUTA_CORTA_MARCA_AGUA,
-  TAMANO_FUENTE_TEXTO,
-} from '../exportacion/constantes';
+import { DOMINIO_MARCA_AGUA, RUTA_CORTA_MARCA_AGUA } from '../exportacion/constantes';
+import { calcularAjusteTexto, crearMedidorCanvas } from '../composicion/ajusteTexto';
 import { calcularZonaSegura } from '../exportacion/zonaSegura';
 
 export interface CambioTransformacion {
@@ -467,7 +464,13 @@ export function LienzoKonva({
               }
 
               if (pieza.tipo === 'texto') {
-                const tamanoBase = TAMANO_FUENTE_TEXTO[pieza.variante];
+                const { tamanoFuente, padding } = calcularAjusteTexto(
+                  pieza.contenido,
+                  pieza.variante,
+                  pieza.ancho,
+                  pieza.alto,
+                  crearMedidorCanvas(pieza.variante),
+                );
                 return (
                   <Group
                     key={pieza.id}
@@ -521,10 +524,11 @@ export function LienzoKonva({
                       text={pieza.contenido}
                       width={pieza.ancho}
                       height={pieza.alto}
-                      padding={24}
+                      padding={padding}
                       verticalAlign="middle"
                       align="center"
-                      fontSize={tamanoBase}
+                      wrap="word"
+                      fontSize={tamanoFuente}
                       lineHeight={1.2}
                       fontFamily={
                         pieza.variante === 'etiqueta'
