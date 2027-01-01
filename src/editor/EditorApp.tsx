@@ -305,7 +305,6 @@ export function EditorApp() {
             imagenId,
             textoAlternativo: procesada.nombreBase,
             ajuste: 'cubrir',
-            pie: procesada.nombreBase.slice(0, 24),
             x: hueco.x,
             y: hueco.y,
             ancho: hueco.ancho,

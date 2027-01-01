@@ -1,3 +1,4 @@
+import { calcularAjusteTexto } from '../composicion/ajusteTexto';
 import type {
   FormatoExportacion,
   Paleta,
@@ -11,7 +12,7 @@ import {
   calcularTransformacionFormato,
   construirNombreArchivoExportacion,
 } from './adaptarFormato';
-import { DOMINIO_MARCA_AGUA, RUTA_CORTA_MARCA_AGUA, TAMANO_FUENTE_TEXTO } from './constantes';
+import { DOMINIO_MARCA_AGUA, RUTA_CORTA_MARCA_AGUA } from './constantes';
 import { calcularMarcaAgua } from './zonaSegura';
 
 export type TipoArchivoExportacion = 'png' | 'jpg';
@@ -196,31 +197,53 @@ function dibujarPiezaTexto(
   ctx.lineWidth = 2;
   ctx.stroke();
 
-  const tamanoBase = TAMANO_FUENTE_TEXTO[pieza.variante];
-  const fuente =
-    pieza.variante === 'etiqueta'
-      ? `${tamanoBase}px ui-monospace, Menlo, monospace`
-      : `${pieza.variante === 'cita' ? 'italic ' : ''}${tamanoBase}px Georgia, serif`;
+  const medirConCtx = (texto: string, tamano: number) => {
+    ctx.font =
+      pieza.variante === 'etiqueta'
+        ? `${tamano}px ui-monospace, Menlo, monospace`
+        : `${pieza.variante === 'cita' ? 'italic ' : ''}${tamano}px Georgia, serif`;
+    return ctx.measureText(texto).width;
+  };
 
-  ctx.font = fuente;
+  const { tamanoFuente: tamanoFinal, padding } = calcularAjusteTexto(
+    pieza.contenido,
+    pieza.variante,
+    pieza.ancho,
+    pieza.alto,
+    medirConCtx,
+  );
+  const anchoUtil = Math.max(40, pieza.ancho - padding * 2);
+
+  ctx.font =
+    pieza.variante === 'etiqueta'
+      ? `${tamanoFinal}px ui-monospace, Menlo, monospace`
+      : `${pieza.variante === 'cita' ? 'italic ' : ''}${tamanoFinal}px Georgia, serif`;
+  const lineas = dividirLineas(ctx, pieza.contenido, anchoUtil);
+
   ctx.fillStyle = pieza.color ?? paleta.tinta;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
 
-  const padding = 24;
-  const lineas = dividirLineas(ctx, pieza.contenido, Math.max(40, pieza.ancho - padding * 2));
-  const interlineado = Math.round(tamanoBase * 1.2);
+  // Recortar al interior de la tarjeta para que nunca desborde el borde aunque haya texto extremo.
+  ctx.save();
+  trazarRectanguloRedondeado(
+    ctx,
+    2,
+    2,
+    pieza.ancho - 4,
+    pieza.alto - 4,
+    plantilla.radioEsquina * 2,
+  );
+  ctx.clip();
+
+  const interlineado = Math.round(tamanoFinal * 1.2);
   const altoTotal = lineas.length * interlineado;
   const inicioY = (pieza.alto - altoTotal) / 2 + interlineado / 2;
 
   for (let i = 0; i < lineas.length; i++) {
-    ctx.fillText(
-      lineas[i]!,
-      pieza.ancho / 2,
-      inicioY + i * interlineado,
-      pieza.ancho - padding * 2,
-    );
+    ctx.fillText(lineas[i]!, pieza.ancho / 2, inicioY + i * interlineado, anchoUtil);
   }
+  ctx.restore();
 
   ctx.restore();
 }
